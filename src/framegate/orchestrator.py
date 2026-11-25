@@ -3605,8 +3605,8 @@ class Orchestrator:
         t0 = time.time()
         newly_red.clear(self.cfg, feature)
         rep = self.gate(feature, prog, "final")
-        red, red_before = newly_red.read(self.cfg, feature)
-        prog.update(newly_red=red, red_before=red_before)
+        found = newly_red.recorded(self.cfg, feature)
+        prog.update(found)
         save_progress(self.cfg, feature, prog)
         timing = "\n".join(f"| {name} | {secs:.0f} |" for name, secs in rep.durations.items())
         (self.fdir(feature) / "final_gates.md").write_text(
@@ -3630,8 +3630,7 @@ class Orchestrator:
             tool_failures=rep.tool_failures,
             **({"fidelity": rep.fidelity} if rep.fidelity else {}),
             **({"not_measured": rep.not_measured} if rep.not_measured else {}),
-            **({"newly_red": red} if red else {}),
-            **({"red_before": red_before} if red_before else {}),
+            **{k: v for k, v in found.items() if v},
         )
         blind = [
             n + (" [tool failure]" if n in rep.tool_failures else "") for n in rep.not_measured
@@ -4077,12 +4076,12 @@ class Orchestrator:
     def red_test_question(self, feature: str, prog: dict[str, Any]) -> None:
         """A final-gate item without a default for the existing tests that are newly red
         (newly_red.py), unless the final repair's parked item stands for them (parked_ask)."""
-        red = prog.get("newly_red") or []
+        red, unsure = prog.get("newly_red") or [], prog.get("red_unknown") or []
         parked = [p.get("label") for p in prog.get("parked") or []]
         asked = self.open_questions(feature)
         old = [q for q in asked if newly_red.is_question(q)]
-        ask = red and newly_red.REPAIR_LABEL not in parked
-        new = [f"[{GATES_WHO}] {newly_red.question(red)}"] if ask else []
+        ask = (red or unsure) and newly_red.REPAIR_LABEL not in parked
+        new = [f"[{GATES_WHO}] {newly_red.question(red, unsure)}"] if ask else []
         if old == new:
             return
         self.write_open_questions(feature, [q for q in asked if q not in old] + new)
@@ -4209,8 +4208,8 @@ class Orchestrator:
         waits = str(p.get("reason") or "").startswith("waits for parked step")
         if self.nothing_built(prog) and not waits:
             return NOTHING_BUILT_ASK
-        red = prog.get("newly_red") or []
-        return newly_red.parked_ask(red) if red and p.get("label") == newly_red.REPAIR_LABEL else ""
+        red, unsure = prog.get("newly_red") or [], prog.get("red_unknown") or []
+        return newly_red.parked_ask(red, unsure) if p.get("label") == newly_red.REPAIR_LABEL else ""
 
     def final_items(self, feature: str, prog: dict[str, Any]) -> list[str]:
         """The numbered items of the final gate, in the order it shows them: parked work, the

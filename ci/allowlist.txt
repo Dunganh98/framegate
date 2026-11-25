@@ -233,8 +233,8 @@ file-size src/framegate/description.py 506
 file-size src/framegate/doc_proposals.py 490
 file-size src/framegate/doctor.py 570
 file-size src/framegate/followup.py 598
-file-size src/framegate/gates.py 1200
-file-size src/framegate/orchestrator.py 6354
+file-size src/framegate/gates.py 1197
+file-size src/framegate/orchestrator.py 6353
 file-size src/framegate/pipeline.py 598
 file-size src/framegate/preflight.py 518
 file-size src/framegate/probe.py 624

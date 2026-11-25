@@ -434,14 +434,17 @@ change behaviour the spec keeps, remove a guard, or go beyond the failed checks?
 back once. One that still stands is a final-gate item without a default.
 Why: a repair runs under pressure to turn a check green and after the main review.
 
-**Newly red tests** (`newly_red.py`). The final regression records the existing tests that passed
-when the spec was approved and fail now. If the repair leaves one red, the final gate asks without a
-default: finish with it red, or one more repair. A test that was red before already is not the
-task's: one line in the summary and a deferred bug-fix entry.
-Why: whether the old test or the new behaviour is right is the owner's call.
-The limit: it needs the record of what was red at the approval (`[gates] regression_baseline`: on
-for a bug fix when not set). Without it a red test fails the regression check and goes to the repair
-like any failure.
+**Newly red tests** (`newly_red.py`, `adapters/python_start.py`). In every mode the final regression
+sorts its red tests that are not the task's own. A recorded baseline (bug fix) answers; without one
+they run once more on the task's start commit, in a temporary worktree that is removed after. Green
+there: the task turned it red; if the repair leaves it red the final gate asks without a default:
+finish with it red, or one more repair. Red there: left out of the check, a summary line and a
+deferred bug-fix entry. No answer (timeout, file does not load): same item, shown as not attributed.
+Why: whether the old test or the new behaviour is right is the owner's call, and a test that was
+red before is no reason to hold the task.
+The limit: Python only; a .NET checkout would need its own build, so there a red test without a
+baseline goes to the repair like any failure. The start tree has tracked files only: a test that
+needs an ignored file counts as red before.
 
 ## 8. Docs
 
