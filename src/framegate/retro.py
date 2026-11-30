@@ -42,7 +42,7 @@ ID_PREFIXES = {
     "S": "Structure findings (reviewer)",
     "G": "Final gate failures",
     "D": "Permission denials",
-    "A": "Assumptions (implementer, from steps.md)",
+    "A": "Decisions (implementer and reviewer: kind, source, text)",
     "P": "Parked items",
 }
 ITEM_ID = re.compile(r"\b([QFERVSGDAP])(\d+)\b")
@@ -526,7 +526,7 @@ def build(
                 )
 
     for a in assumptions or []:
-        item("A", f"{a.where or 'steps.md'} [{a.spec_id}]", [f"Assumption: {a.text}"])
+        item("A", f"{a.where or 'steps.md'} [{a.spec_id}]", [a.text])
 
     counts = {k: len(v) for k, v in sections.items()}
     names = {
@@ -538,7 +538,7 @@ def build(
         "S": f"structure findings {counts['S']}",
         "G": f"final gate failures {counts['G']}",
         "D": f"permission denials {counts['D']}",
-        "A": f"assumptions {counts['A']}",
+        "A": f"decisions {counts['A']}",
         "P": f"parked items {counts['P']}",
     }
     out = [

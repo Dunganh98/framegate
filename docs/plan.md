@@ -203,7 +203,7 @@ Checked against the code on 2026-11-30.
 | Escaped-defect log (`framegate defect`), counted in `framegate stats` and shown to later retros | built | |
 | Tool-call log per agent run; red tests per spec ID at every gate | built | In the events, `framegate stats <task>` and the retro input |
 | Assumptions logged with spec IDs and listed at the final gate | built | |
-| Structured decision log with a check that every run logged | planned | Free-text step notes today |
+| Decision graph per task: decisions as rows with a source, a check that every run logged | built | Code links for Python only; new names are the only decisions found from the diff |
 | Retro with a backlog that counts repeats | built | |
 | Retro panel (two reviewers and a synthesizer) | planned | One retro run today |
 | Risk rating on every final brief, logged next to the human's decision | built | Computed from the run's records |
@@ -230,7 +230,7 @@ Checked against the code on 2026-11-30.
 In order. Each item is adopted when its trigger is met, on its own branch, and checked on a real
 task or a replay round before the next one starts.
 
-**Next, in this order:** the decision graph per run (item 10), then items 5 and 6. The
+**Next, in this order:** a replay round that checks the decision graph (item 10), then items 5 and 6. The
 replay candidate set with many hidden tests and probes (section 7) is built; no round has
 run on it yet, so the first round is the baseline for item 10 and for item 3.
 
@@ -299,6 +299,16 @@ graph: a decision without a source is a question to the user; a requirement with
 test without a requirement, changed code that no requirement reaches.
 *Why next:* runs fail on decisions nobody asked about, and matching spec text against code
 text is where agents drift; a graph makes every decision and its source traceable.
+*Built:* the engine rebuilds the graph of requirements, tests, plan steps and changed code
+after every gate. The implementer logs its decisions as lines of its step note and the
+engine makes the rows (no agent calls a command); the step gate fails on a note without
+one. The reviewer judges each source and adds what was not logged. The final facts list
+every decision, the ones without a source, new names nobody explained and changed code no
+test names; a decision without a source counts as an assumption in the risk rating.
+`framegate decide` records the human's answer as the source. The retro reads all rows.
+*Left to do:* check it on the next replay round; signatures, defaults and error rules found
+from the diff; code links for other languages than Python; decisions without a source as
+numbered items of the final gate.
 
 **11. Epics.** One big task is split into sub-tasks. The human approves the split, then all
 sub-specs in one reply. Shared interfaces are frozen before any sub-task starts; each sub-task

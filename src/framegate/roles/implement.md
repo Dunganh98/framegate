@@ -89,7 +89,11 @@ You are the IMPLEMENTER for one or more plan steps (or for the review fixes).
   the spec and run files and the last commits.
 - Finish by writing your step note with the Write tool to the note file your task names
   (framegate appends it to {out}/{feature}/steps.md; never append with a shell command):
-  "## Step N — <title>" per step (or "## Review fixes" / "## Structure fixes"): what you built (2–4 lines), then EVERY assumption
-  the spec does not state explicitly, one line each, naming the spec ID it relates to:
-  `- ASSUMPTION [<spec ID>]: <what you assumed and why>` (`[none]` if it relates to no single
-  ID), or the line "Assumptions: none".
+  "## Step N — <title>" per step (or "## Review fixes" / "## Structure fixes"): what you built (2–4 lines), then EVERY decision
+  the spec does not state explicitly, one line each, naming the spec ID it relates to
+  (`[none]` if it relates to no single ID) and, in brackets at the end, what states it:
+  `- ASSUMPTION [<spec ID>]: <what you assumed and why> (source: <task | code | docs> <where>)`.
+  In place of ASSUMPTION: DEVIATION (you built something else than design.md or plan.md
+  say), WORKAROUND, or a choice of yours: NAME, SIGNATURE, DEFAULT, FORMAT, ERROR. Nothing
+  states it: leave the source out (the human is asked at the final gate). No such decision:
+  the line "Decisions: none".

@@ -282,8 +282,8 @@ rewrapped one is not new.
 - No new docstring and no spec ID in the lines added to source (`checks/added_docs.py`; `[gates]
   docstring_check`; Python and .NET). An existing docstring may be reworded, moved or deleted. Why:
   comments are no source and spec IDs belong in the tests' tags.
-- Step notes against the spec (`checks/steps_log.py`). Fails when a logged assumption only repeats a
-  spec row, or when a bug fix's root-cause or ruled-out line uses a cause number the spec does not
+- Step notes against the spec (`checks/steps_log.py`). Fails when a note logs no decision and does
+  not say "Decisions: none", when a logged assumption only repeats a spec row, or when a bug fix's root-cause or ruled-out line uses a cause number the spec does not
   have or describes another cause's code. Why: the retro and the brief count assumptions; a restated
   requirement is noise, and a wrong cause number makes the bug report unreadable.
 - Reword check (`checks/plan_rewords.py`). A plan step may name lines of a docstring or comment its
@@ -570,6 +570,18 @@ names the row instead of proposing it again, and the row counts the repeat. A fi
 recommended "skip" and still counted if it returns.
 Why: one odd task must not become a permanent rule, and an accepted proposal must not be lost with
 the run files.
+
+**Decision graph** (`graph.py`, `decisions.py`, `decision_facts.py`; `framegate decide`). After
+every gate the engine writes `graph.json` in the task's run folder: requirements, tests, plan steps
+and the symbols the task changed, with their links. A decision the spec does not state is a line of
+the implementer's step note (`- <KIND> [<spec ID>]: <text> (source: <task | code | docs> <where>)`,
+kinds: assumption, deviation, workaround, name, signature, default, format, error) and becomes a
+row of `decisions.jsonl`; a retry's note takes the place of its earlier rows. The reviewer's task
+lists the rows; its lines under `## Decisions` in review.md set or clear a source and add rows. The
+final facts list every row, the ones without a source, new names that no spec file and no decision
+names, and changed code no test of the task names. `framegate decide <feature>` lists the rows;
+`framegate decide <feature> D<n> <answer>` records the human's answer as the source.
+Why: runs fail on decisions nobody asked about; a row with a source can be checked, prose cannot.
 
 **Escaped defects** (`defects.py`; `framegate defect`). A bug found after a task was accepted is
 logged against that task with severity, files and spec IDs, and closed when the fix is in. A task

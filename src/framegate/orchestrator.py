@@ -36,6 +36,8 @@ from framegate import (
     answered,
     api_error,
     backlog,
+    decision_facts,
+    decisions,
     defaults,
     defects,
     deferred,
@@ -70,6 +72,7 @@ from framegate.adapters.base import (
 )
 from framegate.api_error import detect_api_error
 from framegate.checks import (
+    after_gate,
     baseline,
     check_signature,
     existing_members,
@@ -116,7 +119,6 @@ from framegate.gates import (
 from framegate.report import (
     TestReview,
     final_facts,
-    parse_assumptions,
     parse_causes,
     parse_test_review,
     parse_triage,
@@ -1431,15 +1433,8 @@ class Orchestrator:
             fh.write(f"## {label}\n\n" + "\n".join(notes) + "\n\n")
         self.progress(feature, f"[{label}] step gate notes (not blocking): {self.rel(path)}")
 
-    def gate_notes_context(self, feature: str) -> str:
-        """Task lines that point at the notes of the step gates ("" = none)."""
-        path = self.fdir(feature) / step_notes.FILE
-        if not path.is_file():
-            return ""
-        return (
-            f"\n\nNotes of the step gates (not failures): {self.rel(path)}. Lines no test of "
-            "the feature runs, and comments beside changed code that may be out of date."
-        )
+    def gate_notes_context(self, feature: str, judge: bool = False) -> str:
+        return after_gate.context(self.cfg, feature, judge)
 
     def timed_check(
         self, feature: str, name: str, run: Callable[[], CheckResult], phase: str = "TESTS"
@@ -1710,7 +1705,6 @@ class Orchestrator:
         return f"{self.cfg.paths.out}/{feature}/notes/{slug}.md"
 
     def take_step_notes(self, feature: str) -> None:
-        """Append the implementer's step notes to steps.md (oldest first) and remove them."""
         notes = self.fdir(feature) / "notes"
         if not notes.is_dir():
             return
@@ -1720,6 +1714,7 @@ class Orchestrator:
             if text:
                 with open(self.fdir(feature) / "steps.md", "a", encoding="utf-8") as fh:
                     fh.write("\n" + text + "\n")
+                decisions.take(self.cfg, feature, text)
             p.unlink()
 
     def implement_loop(
@@ -3404,7 +3399,7 @@ class Orchestrator:
                     + ". Read that code against the report and write a failing test where "
                     "it is still wrong."
                 )
-            task += self.formatted_note(feature) + self.gate_notes_context(feature)
+            task += self.formatted_note(feature) + self.gate_notes_context(feature, True)
             self.agent("REVIEW", feature, prog, task)
             self.collect_questions(feature, "REVIEW", "adversarial reviewer")
             self.take_structure_findings(feature, prog)
@@ -4163,6 +4158,7 @@ class Orchestrator:
             unrunnable.facts_lines(self.cfg),
             [
                 *doc_proposals.facts_lines(self.cfg, feature),
+                *decision_facts.lines(self.cfg, feature),
                 *again,
                 *crossed,
                 *(["", *red] if (red := newly_red.section(prog.get("red_before") or [])) else []),
@@ -4282,11 +4278,9 @@ class Orchestrator:
         )
 
     def assumptions(self, feature: str) -> list[Any]:
-        p = self.fdir(feature) / "steps.md"
-        return parse_assumptions(p.read_text(encoding="utf-8")) if p.is_file() else []
+        return decisions.assumptions(self.cfg, feature)
 
     def report_new_assumptions(self, feature: str, prog: dict[str, Any]) -> None:
-        """One progress line per assumption the implementer added to steps.md."""
         found = self.assumptions(feature)
         seen = int(prog.get("assumptions_seen") or 0)
         for a in found[seen:]:
@@ -4700,7 +4694,7 @@ class Orchestrator:
             feature,
             read_events(self.cfg, feature),
             notes,
-            self.assumptions(feature),
+            decisions.retro_items(self.cfg, feature),
             archive.read_text(encoding="utf-8") if archive.is_file() else "",
             stopped,
             "\n\n".join(f"{p.name}:\n{p.read_text(encoding='utf-8').strip()}" for p in repairs),

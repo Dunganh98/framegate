@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 
+from framegate import decisions
 from framegate.adapters.base import CheckResult, LanguageAdapter
 from framegate.checks import suspected_causes
 from framegate.checks.spec_lint import tables
@@ -23,6 +24,10 @@ NAME = "step notes match the spec"
 OVERLAP = (4, 5)
 MIN_WORDS = 6
 _LABEL = re.compile(r"^\W*(H\d+)\b")
+UNLOGGED = (
+    "{where}: no decision is logged. Add a line per decision the spec does not state "
+    '(`- <KIND> [<spec ID>]: ...`), or the line "Decisions: none".'
+)
 
 
 def latest(text: str) -> str:
@@ -119,7 +124,11 @@ def check(adapter: LanguageAdapter, feature: str) -> CheckResult:
         return CheckResult("PASS", "")
     notes = latest(steps.read_text(encoding="utf-8"))
     text = spec.read_text(encoding="utf-8")
-    found = [*assumption_problems(cfg, text, notes), *cause_problems(text, notes)]
+    found = [
+        *assumption_problems(cfg, text, notes),
+        *cause_problems(text, notes),
+        *(UNLOGGED.format(where=w or "your note") for w in decisions.unlogged(notes)),
+    ]
     if not found:
         return CheckResult("PASS", "")
     head = (

@@ -7,6 +7,7 @@ final; `status` says which), 130 interrupted (Ctrl+C / SIGTERM; agents stopped, 
 from __future__ import annotations
 
 import argparse
+import importlib
 import sys
 from collections.abc import Sequence
 
@@ -68,6 +69,7 @@ commands:
                           `stats` counts them, a later task's retro sees the open ones on
                           its files or spec IDs
   defect --close X3 [--fix ...]   the fix is in; defect [--all]: list the open (all) ones
+  decide <feature> [D<n> ANSWER]  the task's decisions; D<n>: your answer is its source
   auto [on|off]           low-risk final gates without you ([gates] final): on (between
                           tasks), off, or no word: the state and what the track record of
                           your past final-gate decisions still needs
@@ -236,6 +238,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--file", default="", help="only the entries on this file")
     p.add_argument("--later", default="", help="add: split this over-limit file later")
     p.add_argument("--feature", default="", help="with --later: the task that deferred it")
+    p = sub.add_parser("decide", help="a task's decisions; your answer as a decision's source")
+    p.add_argument("feature")
+    p.add_argument("answer", nargs=argparse.REMAINDER, metavar="D<n> ANSWER")
     p = sub.add_parser("uses", help="where the source reads a function or a variable")
     p.add_argument("symbol")
     p.add_argument("--file", default="", help="only under this source file or folder")
@@ -463,14 +468,9 @@ def main(argv: Sequence[str] | None = None) -> int:
             from framegate import stats
 
             return stats.run(cfg, args.feature, as_json=args.json, risk=args.risk)
-        if args.command == "defect":
-            from framegate import defects
-
-            return defects.run(cfg, args)
-        if args.command == "deferred":
-            from framegate import deferred
-
-            return deferred.run(cfg, args)
+        if args.command in ("defect", "deferred", "decide"):
+            name = {"defect": "defects", "decide": "decisions"}.get(args.command, "deferred")
+            return int(importlib.import_module(f"framegate.{name}").run(cfg, args))
         if args.command == "auto":
             from framegate import auto_final
 
