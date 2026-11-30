@@ -3,7 +3,7 @@ from __future__ import annotations
 import pathlib
 
 from conftest import git
-from framegate import graph, state
+from framegate import decision_facts, decisions, graph, state
 from framegate.gates import gate_report
 from test_checks import adapter_for, write
 from test_step_gate import GATES, A, repo
@@ -45,6 +45,39 @@ def test_the_graph_links_requirements_tests_steps_and_changed_code(
     }
     assert graph.untested(g) == ["FT-R-002"]
     assert graph.unreached(g) == ["src/pkg/a.py::neg"]
+    assert graph.new_names(g) == ["src/pkg/a.py::_sum"]
+
+
+def test_the_final_facts_list_decisions_new_names_and_unreached_code(
+    tmp_path: pathlib.Path,
+) -> None:
+    repo(tmp_path)
+    git(tmp_path, "tag", "spec-approved/f")
+    a = adapter_for(tmp_path, {"gates": GATES, "protected": {"paths": []}})
+    assert decision_facts.lines(a.cfg, "f") == []
+    write(tmp_path, "src/pkg/a.py", CHANGED + "\n\nclass Pager:\n    size = 50\n")
+    write(tmp_path, "src/pkg/c.py", "def max_size() -> int:\n    return 3\n")
+    graph.write(a, "f")
+    decisions.take(a.cfg, "f", "## Step 1\n- DEFAULT [FT-R-001]: page size is 50\n")
+
+    assert decision_facts.lines(a.cfg, "f") == [
+        "",
+        "## Decisions: 1 logged, 1 without a source",
+        "",
+        "- D1 default [FT-R-001]: page size is 50 (no source)",
+        "",
+        decision_facts.ASK.format(feature="f"),
+        "",
+        decision_facts.NAMES,
+        "- src/pkg/a.py::Pager",
+        "",
+        decision_facts.LOOSE,
+        "- src/pkg/a.py::Pager",
+        "- src/pkg/a.py::neg",
+        "- src/pkg/c.py::max_size",
+    ]
+    decisions.take(a.cfg, "f", "## Step 1\n- NAME [none]: Pager holds the page size\n")
+    assert decision_facts.NAMES not in decision_facts.lines(a.cfg, "f")
 
 
 def test_every_gate_writes_the_graph(tmp_path: pathlib.Path) -> None:

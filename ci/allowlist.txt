@@ -95,7 +95,7 @@ docstring src/framegate/known_red.py 3
 docstring src/framegate/moved.py 1
 docstring src/framegate/newly_red.py 6
 docstring src/framegate/notify.py 3
-docstring src/framegate/orchestrator.py 153
+docstring src/framegate/orchestrator.py 151
 docstring src/framegate/pipeline.py 17
 docstring src/framegate/ported.py 9
 docstring src/framegate/preflight.py 15

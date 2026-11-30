@@ -9,7 +9,7 @@ from framegate.adapters.base import LanguageAdapter, changed_lines
 from framegate.checks.frame_diff import approved_tag, changed_src_files
 from framegate.checks.steps_log import spec_rows
 from framegate.specs import feature_ids, plan_steps
-from framegate.state import tag_exists
+from framegate.state import GitError, git, tag_exists
 
 FILE = "graph.json"
 REQUIREMENT, TEST, STEP, CODE = "requirement", "test", "step", "code"
@@ -27,6 +27,21 @@ def _base(adapter: LanguageAdapter, feature: str) -> str | None:
     tags = (f"spec-approved/{feature}", approved_tag(feature))
     marker = next((t for t in tags if tag_exists(adapter.cfg, t)), None)
     return task_base.task_base(adapter, marker)
+
+
+def word(name: str) -> re.Pattern[str]:
+    return re.compile(rf"(?<!\w){re.escape(name)}(?!\w)")
+
+
+def _at(adapter: LanguageAdapter, base: str, rel: str) -> str:
+    try:
+        return git(adapter.cfg, "show", f"{base}:{rel}")
+    except GitError:
+        return ""
+
+
+def new_names(graph: Graph) -> list[str]:
+    return [n["id"] for n in graph["nodes"] if n.get("new")]
 
 
 def _same_test(tagged: str, reaching: str) -> bool:
@@ -57,7 +72,15 @@ def _code(adapter: LanguageAdapter, feature: str, tests: list[str]) -> Graph:
         for rel in changed_src_files(adapter, base)
         for name in adapter.changed_symbols(rel, changed_lines(cfg, base, rel))
     ]
-    nodes = [{"id": f"{rel}::{name}", "kind": CODE} for rel, name in symbols]
+    before = {rel: _at(adapter, base, rel) for rel, _ in symbols}
+    nodes = [
+        {
+            "id": f"{rel}::{name}",
+            "kind": CODE,
+            "new": "" if word(name).search(before[rel]) else "yes",
+        }
+        for rel, name in symbols
+    ]
     edges = []
     for rel, name in symbols:
         reaching = adapter.tests_reaching([name])
@@ -65,8 +88,8 @@ def _code(adapter: LanguageAdapter, feature: str, tests: list[str]) -> Graph:
         edges += [_edge(t, f"{rel}::{name}", NAMES) for t in hit]
     bodies = _bodies(adapter, symbols)
     for rel, name in symbols:
-        word = re.compile(rf"(?<!\w){re.escape(name)}(?!\w)")
-        callers = [s for s, text in bodies.items() if s != f"{rel}::{name}" and word.search(text)]
+        named = word(name)
+        callers = [s for s, text in bodies.items() if s != f"{rel}::{name}" and named.search(text)]
         edges += [_edge(s, f"{rel}::{name}", USES) for s in callers]
     return {"nodes": nodes, "edges": edges}
 

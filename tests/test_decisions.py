@@ -54,7 +54,8 @@ def test_a_step_note_becomes_rows_and_a_retry_takes_its_place(tmp_path: pathlib.
     assert [r.spec_ids for r in rows] == [["FT-R-001"], ["FT-R-001", "FT-R-002"], []]
     assert {(r.by, r.where) for r in rows} == {("implementer", "Step 1 — add")}
     assert [(a.where, a.spec_id, a.text) for a in decisions.assumptions(cfg, "f")] == [
-        ("Step 1 — add", "FT-R-001", "bool counts as int")
+        ("Step 1 — add", "FT-R-001", "bool counts as int"),
+        ("Step 1 — add", "FT-R-001, FT-R-002", "default: page size is 50"),
     ]
 
     decisions.add(cfg, "f", "error", "a reviewer's row", by="reviewer", where="Step 1 — add")

@@ -36,6 +36,7 @@ from framegate import (
     answered,
     api_error,
     backlog,
+    decision_facts,
     decisions,
     defaults,
     defects,
@@ -1710,7 +1711,6 @@ class Orchestrator:
         return f"{self.cfg.paths.out}/{feature}/notes/{slug}.md"
 
     def take_step_notes(self, feature: str) -> None:
-        """Append the implementer's step notes to steps.md (oldest first) and remove them."""
         notes = self.fdir(feature) / "notes"
         if not notes.is_dir():
             return
@@ -4164,6 +4164,7 @@ class Orchestrator:
             unrunnable.facts_lines(self.cfg),
             [
                 *doc_proposals.facts_lines(self.cfg, feature),
+                *decision_facts.lines(self.cfg, feature),
                 *again,
                 *crossed,
                 *(["", *red] if (red := newly_red.section(prog.get("red_before") or [])) else []),
@@ -4286,7 +4287,6 @@ class Orchestrator:
         return decisions.assumptions(self.cfg, feature)
 
     def report_new_assumptions(self, feature: str, prog: dict[str, Any]) -> None:
-        """One progress line per assumption the implementer added to steps.md."""
         found = self.assumptions(feature)
         seen = int(prog.get("assumptions_seen") or 0)
         for a in found[seen:]:

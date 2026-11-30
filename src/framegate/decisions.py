@@ -151,9 +151,13 @@ def answer(cfg: Config, feature: str, row_id: str, text: str) -> Decision:
 
 def assumptions(cfg: Config, feature: str) -> list[Assumption]:
     return [
-        Assumption(r.where, ", ".join(r.spec_ids) or "none", r.text)
+        Assumption(
+            r.where,
+            ", ".join(r.spec_ids) or "none",
+            r.text if r.kind == "assumption" else f"{r.kind}: {r.text}",
+        )
         for r in read(cfg, feature)
-        if r.kind == "assumption"
+        if r.kind == "assumption" or not r.source
     ]
 
 
