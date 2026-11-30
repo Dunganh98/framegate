@@ -60,3 +60,4 @@ Standing decisions of the user, one line each. The merged principles: docs/plan.
 56. The final gate stays a person's by default; once a project's track record is met the final brief offers `framegate auto on`, and the owner decides (2026-11-30). Extends 46.
 57. Less code is written, not removed afterwards: the implementer follows the ladder in the coding guidelines, the reviewer checks it; no separate simplify pass. Tests are never simplified: less code must not become fewer test cases. Built before the decision graph (2026-11-30). Changes the order in 52.
 58. Python 3.12 is for framegate itself. A project keeps its own Python: its environment gets only the plugin package `framegate-pytest` (Python 3.8 or newer), never the tool (2026-11-30).
+59. Order from here: the decision graph per run, then fast lane and before-PR flow; the candidate set of 52 is built. Releases are patch bumps, related work in one release (2026-11-30). Replaces the order in 52.
