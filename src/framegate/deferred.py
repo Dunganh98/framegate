@@ -329,3 +329,20 @@ def task_items(
         text += ", ".join(names)
         items.append(Item("tests", text, files, "offered as a follow-up"))
     return items
+
+
+def run(cfg: Config, args: Any, echo: Callable[[str], None] = print) -> int:
+    if args.later:
+        from framegate import task_base
+        from framegate.adapters import get_adapter
+
+        rel = args.later.replace("\\", "/")
+        n = task_base.formatted_lines(get_adapter(cfg), [rel]).get(rel)
+        entry = split_later(cfg, args.feature, rel, n)
+        echo(entry.line() if entry else f"error: no file {args.later}")
+        return 0 if entry else 1
+    lines = listing(cfg, args.file)
+    echo(f"{len(lines)} open deferred item(s) in {PATH}{':' if lines else '.'}")
+    for line in lines:
+        echo(line)
+    return 0
