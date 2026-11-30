@@ -33,7 +33,7 @@ SRC_CSPROJ = """<Project Sdk="Microsoft.NET.Sdk">
 </Project>
 """
 
-# Same package versions as the first user project (FCSim), so restore works from the cache.
+# Same package versions as the first .NET project framegate ran on, so restore works from the cache.
 TEST_CSPROJ = """<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>

@@ -13,16 +13,12 @@ import re
 import shlex
 import shutil
 import sys
+import tomllib
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlparse
 from urllib.request import url2pathname
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:  # pragma: no cover - exercised only on 3.10
-    import tomli as tomllib
 
 from framegate import __version__, doc_blocks, known_red, pytools, release_requirement
 from framegate.adapters import python_callers, python_env, python_port, python_probe, wsl

@@ -24,7 +24,7 @@ import os
 import pathlib
 import re
 import shlex
-import sys
+import tomllib
 from collections.abc import Callable, Sequence
 from typing import Any
 
@@ -40,11 +40,6 @@ from framegate.config import (
     load_config,
     parse_config,
 )
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:  # pragma: no cover - exercised only on 3.10
-    import tomli as tomllib
 
 Echo = Callable[[str], None]
 PLAN_FILE = "setup_plan.json"

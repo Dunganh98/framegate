@@ -28,23 +28,23 @@ def test_github_urls(url: str) -> None:
 @pytest.mark.parametrize(
     "url",
     [
-        "https://dev.azure.com/contoso/Data%20Platform/_git/da-argos",
-        "https://contoso@dev.azure.com/contoso/Data%20Platform/_git/da-argos",
-        "git@ssh.dev.azure.com:v3/contoso/Data%20Platform/da-argos",
-        "ssh://git@ssh.dev.azure.com/v3/contoso/Data%20Platform/da-argos",
-        "https://contoso.visualstudio.com/Data%20Platform/_git/da-argos",
-        "https://contoso.visualstudio.com/DefaultCollection/Data%20Platform/_git/da-argos",
-        "contoso@vs-ssh.visualstudio.com:v3/contoso/Data%20Platform/da-argos",
+        "https://dev.azure.com/contoso/Data%20Platform/_git/service-a",
+        "https://contoso@dev.azure.com/contoso/Data%20Platform/_git/service-a",
+        "git@ssh.dev.azure.com:v3/contoso/Data%20Platform/service-a",
+        "ssh://git@ssh.dev.azure.com/v3/contoso/Data%20Platform/service-a",
+        "https://contoso.visualstudio.com/Data%20Platform/_git/service-a",
+        "https://contoso.visualstudio.com/DefaultCollection/Data%20Platform/_git/service-a",
+        "contoso@vs-ssh.visualstudio.com:v3/contoso/Data%20Platform/service-a",
     ],
 )
 def test_azure_devops_urls(url: str) -> None:
-    assert hosts.parse_remote(url) == Host(AZURE, "contoso", "Data Platform", "da-argos")
+    assert hosts.parse_remote(url) == Host(AZURE, "contoso", "Data Platform", "service-a")
 
 
 def test_azure_devops_project_named_like_the_repository() -> None:
-    want = Host(AZURE, "contoso", "argos", "argos")
-    assert hosts.parse_remote("https://dev.azure.com/contoso/_git/argos") == want
-    assert hosts.parse_remote("https://contoso.visualstudio.com/_git/argos") == want
+    want = Host(AZURE, "contoso", "service-a", "service-a")
+    assert hosts.parse_remote("https://dev.azure.com/contoso/_git/service-a") == want
+    assert hosts.parse_remote("https://contoso.visualstudio.com/_git/service-a") == want
 
 
 @pytest.mark.parametrize(
@@ -73,13 +73,13 @@ def test_pull_request_pages() -> None:
     assert hosts.pr_url(gh, "main", "feat/x") == (
         "https://github.com/acme/widgets/compare/main...feat/x?expand=1"
     )
-    az = Host(AZURE, "contoso", "Data Platform", "da-argos")
+    az = Host(AZURE, "contoso", "Data Platform", "service-a")
     assert hosts.pr_url(az, "dev", "feature/runner-skeleton") == (
-        "https://dev.azure.com/contoso/Data%20Platform/_git/da-argos/pullrequestcreate"
+        "https://dev.azure.com/contoso/Data%20Platform/_git/service-a/pullrequestcreate"
         "?sourceRef=feature%2Frunner-skeleton&targetRef=dev"
     )
     assert hosts.azure_pr_page(az, "412\n") == (
-        "https://dev.azure.com/contoso/Data%20Platform/_git/da-argos/pullrequest/412"
+        "https://dev.azure.com/contoso/Data%20Platform/_git/service-a/pullrequest/412"
     )
     assert hosts.pr_url(Host(OTHER), "main", "feat/x") == ""
 
@@ -92,12 +92,12 @@ def test_pull_request_commands() -> None:
         *("--title", "x: clamp", "--body-file", "out/x/final_summary.md"),
     ]
     assert hosts.pr_command(gh, "main", "feat/x", "x", "")[-2:] == ["--body", ""]
-    az = Host(AZURE, "contoso", "Data Platform", "da-argos")
+    az = Host(AZURE, "contoso", "Data Platform", "service-a")
     assert hosts.pr_tool(az) == "az"
     assert hosts.pr_command(az, "dev", "feature/x", "x: clamp", "out/x/pr_description.md") == [
         *("az", "repos", "pr", "create", "--detect", "false"),
         *("--organization", "https://dev.azure.com/contoso"),
-        *("--project", "Data Platform", "--repository", "da-argos"),
+        *("--project", "Data Platform", "--repository", "service-a"),
         *("--source-branch", "feature/x", "--target-branch", "dev", "--title", "x: clamp"),
         *("--description", "@out/x/pr_description.md"),
         *("--query", "pullRequestId", "--output", "tsv"),

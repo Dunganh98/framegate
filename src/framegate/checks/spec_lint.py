@@ -4,19 +4,19 @@ Both read columns of the spec templates' tables; a spec whose tables lack the co
 from an older template) is not checked.
 
 - "Spec ID" column (design.md: Error handling, Command-line surface): every filled row names
-  a spec ID that requirements.md defines. Seen live (M5-moment-scan): a rule that was only a
+  a spec ID that requirements.md defines. Seen live (a C# feature): a rule that was only a
   sentence in design.md ("with several threads, the first failing job is reported") had no ID,
   so no test covered it and the implementer assumed the opposite.
 - "Assigned as" column (requirements.md: Existing data this spec reads): the code in the cell
-  is in the file the "Set where" cell names. Seen live: the spec said a goal event's `Player`
-  is the player id; the code assigns `shooter.Index`. The table named the right file, but
+  is in the file the "Set where" cell names. Seen live: the spec said an event's `User`
+  is the user id; the code assigns `sender.Index`. The table named the right file, but
   nothing made anyone read the assignment.
 - "Test data and fixtures" (requirements.md), for a spec that pins data: every edge-case ID
   has a row there (the data that shows it, or `unit-only: <why>`); see
   edge_case_fixture_problems.
 - Forbidden markers in the stubs (stub_marker_problems): a line the spec phase added to a
   source file that holds one of the frame check's forbidden patterns (suppressions, skips).
-  Seen live (runner-skeleton): a suppression comment written into a stub during the spec
+  Seen live (a port): a suppression comment written into a stub during the spec
   dialogue surfaced only at a step gate, where nobody could fix it.
 - "Shape from" column (design.md: Public interfaces): every new or changed public member
   says where its shape comes from; see interface_source_problems.
@@ -230,10 +230,10 @@ def listed_ids(cell: str, code: str = "") -> set[str]:
 
 def edge_case_fixture_problems(cfg: Config, feature: str) -> list[str]:
     """Edge cases of requirements.md without a row in "Test data and fixtures". Seen live
-    (M5-reach-by-save-chance): the spec named an empty likely span, an unknown outer span and
-    a saved shot; the only pinned match held none of them, the table had rows per requirement
-    group, and the test writer and the test reviewer asked about the gaps five times. A row
-    names the data that shows the case, or says `unit-only: <why>`.
+    (a C# feature): the spec named three edge cases; the only pinned data set held none of
+    them, the table had rows per requirement group, and the test writer and the test reviewer
+    asked about the gaps five times. A row names the data that shows the case, or says
+    `unit-only: <why>`.
 
     Checked only for a spec that pins data (a filled row with a Data cell): where every test
     builds its own inputs, no edge case can be missing from the pinned data."""

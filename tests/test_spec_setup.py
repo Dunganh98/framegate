@@ -1,8 +1,8 @@
 """The spec phase covers the setup: setup files are committed with the approved spec, other
 uncommitted protected files refuse the approval, `[env] refresh` runs before the commit,
 forbidden markers in stubs are found by the spec check; a frame failure the implementer cannot
-fix parks at once; with every step parked there is no review. From the first real da-argos
-feature (runner-skeleton)."""
+fix parks at once; with every step parked there is no review. From the first real feature of
+a port."""
 
 from __future__ import annotations
 

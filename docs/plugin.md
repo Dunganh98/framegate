@@ -12,7 +12,7 @@ chat run protocol, `framegate protocol`); the plugin only registers things. Inst
 ```
 .claude-plugin/marketplace.json     # marketplace "framegate", one entry: source "./plugin"
 plugin/
-  .claude-plugin/plugin.json        # name framegate, version 0.13.4
+  .claude-plugin/plugin.json        # name framegate, version 0.14.0
   hooks/hooks.json                  # PreToolUse (Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell), SessionStart, Stop
   scripts/framegate-hook.js         # wrapper: node framegate-hook.js <event> -> framegate hook <event>
   scripts/session-start.js          # SessionStart: one line after an update (what changed)
@@ -177,7 +177,7 @@ Timeouts: PreToolUse 30 s, Stop 600 s (the Stop hook may run a full test suite).
 | Validation | `claude plugin validate --strict ./plugin` and `claude plugin validate --strict .` both pass (only "plugin directory" catalog advice: README/LICENSE/icon, irrelevant here) | run 2026-11-09 |
 | Install smoke test | Local scope in a temp repo: marketplace add + install OK; `claude plugin details framegate` -> Skills (1) spec, Hooks (2) PreToolUse, Stop; then uninstalled and removed | run 2026-11-09 |
 
-Live check (FCSim smoke run, 2026-11-09, local-scope install): both hooks fire in `claude -p`
+Live check (smoke run on a .NET project, 2026-11-09, local-scope install): both hooks fire in `claude -p`
 runs (see docs/claude-cli-notes.md).
 
 ## Chat flow: how the skills drive the CLI

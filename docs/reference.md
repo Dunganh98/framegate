@@ -706,8 +706,7 @@ chat skills and the two hooks: [plugin.md](plugin.md).
 
 **Replay** (`replay/`; `framegate replay`): real commits as measured tasks in a sandbox, scored with
 the commit's own hidden tests. A driver that dies on the usage limit is counted as not run, not as
-bad, and the candidate is run again after the reset. Everything else: [replay.md](replay.md) and
-[replay-candidates.md](replay-candidates.md).
+bad, and the candidate is run again after the reset. Everything else: [replay.md](replay.md).
 
 **The repository's own tools** (`tools/`, `ci/`). `release.py` releases one branch in a fixed order
 (main merged into the branch, version on the branch, one full-suite run, pull request, merge with

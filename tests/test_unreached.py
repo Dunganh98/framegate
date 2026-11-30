@@ -1,6 +1,6 @@
 """Assertions of the feature's tests that never ran fail the final gate (checks/unreached.py).
-From the M5-reach-by-save-chance retro: `if the shot was saved: assert ...` on a match
-without a saved shot passed every check."""
+From the retro of a C# feature: `if the order was cancelled: assert ...` on data without a
+cancelled order passed every check."""
 
 from __future__ import annotations
 
@@ -14,40 +14,40 @@ from framegate.gates import gate_report
 from test_checks import adapter_for, write
 
 SRC = """\
-def shots() -> list[dict[str, object]]:
-    return [{"outcome": "goal", "chance": 0.4}]
+def orders() -> list[dict[str, object]]:
+    return [{"outcome": "paid", "refund": 0.4}]
 """
 
 TESTS = """\
 import pytest
 
-from pkg.a import shots
+from pkg.a import orders
 
 
 @pytest.mark.req("FT-R-001")
-def test_save_chance() -> None:
-    for shot in shots():
-        if shot["outcome"] == "saved":
-            assert shot["chance"] > 0
-    assert shots()
+def test_cancel_refund() -> None:
+    for order in orders():
+        if order["outcome"] == "cancelled":
+            assert order["refund"] > 0
+    assert orders()
 
 
 @pytest.mark.req("FT-R-001")
 def test_guards() -> None:
     try:
-        shots()
+        orders()
     except ValueError:
-        pytest.fail("shots() raised")
-    if not shots():
+        pytest.fail("orders() raised")
+    if not orders():
         assert False, "never empty"
-    if len(shots()) > 5:
-        # unreached: ANS-1, the pinned match has one shot; unit-only
-        assert shots()[5]
-    assert len(shots()) == 1
+    if len(orders()) > 5:
+        # unreached: ANS-1, the pinned data has one order; unit-only
+        assert orders()[5]
+    assert len(orders()) == 1
 
 
 def test_not_run() -> None:  # no spec ID: not one of the feature's tests, not run here
-    assert shots() == []
+    assert orders() == []
 """
 
 GATES = {"commands": {"lint": [], "format": [], "typecheck": []}, "mutation_tool": "none"}
@@ -56,7 +56,7 @@ GATES = {"commands": {"lint": [], "format": [], "typecheck": []}, "mutation_tool
 def repo(root: pathlib.Path) -> pathlib.Path:
     init_git(root)
     write(root, ".gitignore", "out/\n.phase\n.reqs\n__pycache__/\n.coverage\n")
-    write(root, "src/pkg/a.py", "def shots() -> list[dict[str, object]]:\n    return []\n")
+    write(root, "src/pkg/a.py", "def orders() -> list[dict[str, object]]:\n    return []\n")
     write(root, "tests/test_old.py", "def test_old() -> None:\n    if 0:\n        assert 1\n")
     write(root, "specs/f/requirements.md", "FT-R-001\n")
     write(root, "pyproject.toml", "[tool.pytest.ini_options]\npythonpath = ['src']\n")
@@ -79,7 +79,7 @@ def test_an_assertion_that_never_ran_fails_the_final_gate(tmp_path: pathlib.Path
     text = rep.report
     assert f"[FAIL] {unreached.NAME}" in text, text
     assert "  1 assertion(s) never ran" in text
-    assert 'tests/test_feat.py:10: test_save_chance: assert shot["chance"] > 0' in text
+    assert 'tests/test_feat.py:10: test_cancel_refund: assert order["refund"] > 0' in text
     # guards (pytest.fail, assert False), a marked line and a test that did not run are left out
     found = text.split("ASSERTIONS THAT NEVER RAN")[1]
     assert "test_guards" not in found and "test_not_run" not in found and "test_old" not in found
@@ -88,7 +88,7 @@ def test_an_assertion_that_never_ran_fails_the_final_gate(tmp_path: pathlib.Path
     assert "  Diff coverage 100% (1/1 changed lines covered)" in text, text
 
     # data that holds the case: the assertion runs
-    write(root, "src/pkg/a.py", SRC.replace('"goal"', '"saved"'))
+    write(root, "src/pkg/a.py", SRC.replace('"paid"', '"cancelled"'))
     rep = gate_report(a, "f", "final")
     assert f"[PASS] {unreached.NAME}" in rep.report, rep.report
     assert unreached.NAME not in rep.failed
@@ -105,7 +105,7 @@ def test_python_assertion_lines(tmp_path: pathlib.Path) -> None:
     root = repo(tmp_path)
     a = adapter_for(root)
     tests = {t.name: t for t in a.test_assertions("tests/test_feat.py")}
-    assert tests["test_save_chance"] == TestAssertions("test_save_chance", 8, 11, [10, 11])
+    assert tests["test_cancel_refund"] == TestAssertions("test_cancel_refund", 8, 11, [10, 11])
     assert tests["test_guards"].lines == [24, 25]
 
 
@@ -115,12 +115,12 @@ namespace N;
 public class ReviewTests
 {
     [Fact]
-    public void SaveChance_OnTarget()
+    public void Refund_OnCancel()
     {
         var r = Build();
-        if (r.Outcome == Outcome.Saved)
+        if (r.Outcome == Outcome.Cancelled)
         {
-            Assert.True(r.SaveChance > 0); // "Assert.Fail(" in a comment
+            Assert.True(r.Refund > 0); // "Assert.Fail(" in a comment
         }
         Assert.Equal(2, r.Count);
         if (r.Count > 9) Assert.Fail("too many");
@@ -159,7 +159,7 @@ COBERTURA = """\
 def test_csharp_assertion_lines_and_cobertura(tmp_path: pathlib.Path) -> None:
     parsed = csharp.scan(CSHARP)
     by_name = {m.name: m for m in parsed.tests}
-    first = by_name["SaveChance_OnTarget"]
+    first = by_name["Refund_OnCancel"]
     assert (first.body_line, first.end_line) == (7, 17)
     # not the guards that always fail (Assert.Fail, Assert.True(false))
     assert csharp.assertion_lines(first) == [11, 13, 16]
@@ -183,9 +183,9 @@ RED = """
 
 @pytest.mark.req("FT-R-001")
 def test_red_stops_at_its_first_line() -> None:
-    assert shots() == []
-    if shots():
-        assert shots()[0]["chance"] == 1
+    assert orders() == []
+    if orders():
+        assert orders()[0]["refund"] == 1
 """
 
 
@@ -197,7 +197,7 @@ def test_the_tests_phase_judges_the_tests_that_pass_before_the_code(
     a = adapter_for(root, {"gates": GATES, "protected": {"paths": []}})
     res = unreached.before_code(a, "f")
     assert res.status == "FAIL" and res.summary == "1 assertion(s) never ran", res.output
-    assert 'tests/test_feat.py:10: test_save_chance: assert shot["chance"] > 0' in res.output
+    assert 'tests/test_feat.py:10: test_cancel_refund: assert order["refund"] > 0' in res.output
     assert "test_red_stops" not in res.output  # a red test says nothing about its later lines
-    write(root, "src/pkg/a.py", SRC.replace('"goal"', '"saved"'))
+    write(root, "src/pkg/a.py", SRC.replace('"paid"', '"cancelled"'))
     assert unreached.before_code(a, "f").status == "PASS"

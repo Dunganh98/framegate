@@ -394,7 +394,6 @@ written.
 | [reference.md](reference.md) | How everything works: commands, phases, gates, briefs, modes, config, retro, hooks |
 | [decisions.md](decisions.md) | The owner's standing decisions, one line each |
 | [replay.md](replay.md) | `framegate replay`: the candidates file, what happens per candidate, the results |
-| [replay-candidates.md](replay-candidates.md) | Why replay exists and the rules for building a candidate |
 | [adapters.md](adapters.md) | The language adapters and their measured timings |
 | [plugin.md](plugin.md) | The Claude Code plugin: layout, install, hooks, how the skills drive the tool |
 

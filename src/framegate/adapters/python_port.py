@@ -4,7 +4,7 @@ stub that will not resolve here, and the test functions of a test file.
 The stub is the reference file's own text: module / class / function docstrings, signatures,
 annotations, decorators, constants, imports and every other module-level statement byte for
 byte; only the bodies of functions and methods are replaced by `raise NotImplementedError`
-(the docstring stays). Seen live (da-argos, a runner ported from da-otto): stubs written by
+(the docstring stays). Seen live (a runner ported from a sibling repository): stubs written by
 hand in this repository's stub style (own wording, docstrings naming spec IDs) were kept by
 the implementer, so "unchanged" files differed from the reference and the review found it.
 

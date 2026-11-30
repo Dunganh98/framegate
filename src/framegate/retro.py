@@ -139,7 +139,7 @@ def match_answer(question: str, items: list[dict[str, Any]]) -> str | None:
     return _closest_answer(question, items)
 
 
-#: a spec ID, reduced to its kind and number (`FKR-R-010` and a short `R-010` are the same)
+#: a spec ID, reduced to its kind and number (`ORD-R-010` and a short `R-010` are the same)
 _SPEC_ID = re.compile(r"\b(?:[A-Z][A-Z0-9]*-)?([REI]-\d{3})\b")
 
 

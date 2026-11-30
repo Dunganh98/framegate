@@ -502,15 +502,15 @@ def step_suite(adapter: LanguageAdapter, feature: str, covered: list[str]) -> Ch
 
 #: fix scope (the gates of the runs after the review: review fixes, structure fixes, final
 #: repair): the feature's tests and the review tests, not the whole suite. Seen live
-#: (da-argos): the suite took 4.5 min per gate, twice for two small fix runs, directly before
-#: the final gates ran it again. What such a run breaks elsewhere, the final regression finds
+#: (a Python service): the suite took 4.5 min per gate, twice for two small fix runs, directly
+#: before the final gates ran it again. What such a run breaks elsewhere, the final regression finds
 #: (and its repair run then checks with the whole suite).
 FIX_TESTS = "tests (this feature)"
 REVIEW_TESTS = "review tests"
 
 
 #: idle scope (a plan step whose run changed nothing since the last green step gate: same
-#: commit, clean tree): only the step's tests run. Seen live (da-argos, a port): step 1
+#: commit, clean tree): only the step's tests run. Seen live (a port): step 1
 #: ported two whole files, step 4 "needed no code change", and its gate ran the whole suite
 #: again (4.5 min) on the code the gate before it had just checked.
 IDLE_NOTE = (

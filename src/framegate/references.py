@@ -18,7 +18,7 @@ which the reviewer writes no finding. What the reference itself should change is
 the reference follow-up (followup.py; the tasks say where it goes). The stubs of the ported
 code files and the carried-tests report: ported.py.
 
-Seen live (da-argos, a runner ported from da-otto): the agents were not given the sibling
+Seen live (a runner ported from a sibling repository): the agents were not given the sibling
 repository, so its files were copied into the spec folder by hand; and the test writer wrote
 1,217 lines of new tests "from the spec" where the reference's own tests were to be carried over.
 """
@@ -236,7 +236,7 @@ def short(commit: str | None) -> str:
 
 
 def describe(rec: dict[str, Any]) -> str:
-    """One reference state in words: "otto: C:/x/da-otto at 1a2b3c4d5e (uncommitted changes)"."""
+    """One reference state in words: "legacy: C:/x/legacy at 1a2b3c4d5e (uncommitted changes)"."""
     if rec.get("missing"):
         return f"{rec['name']}: {rec['path']} (not on this machine)"
     dirty = " (uncommitted changes)" if rec.get("dirty") else ""

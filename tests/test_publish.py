@@ -259,7 +259,7 @@ def test_workflow_paths_follow_the_config(tmp_path: pathlib.Path) -> None:
 def test_names_drop_the_remote_from_the_base(team: Team) -> None:
     cfg = load_config(team.root)
     assert publish.names(cfg) == publish.Names("origin", "dev", "framegate/dev")
-    cfg.git_base = "origin/dev"  # da-argos: features start from the remote's branch
+    cfg.git_base = "origin/dev"  # features start from the remote's branch
     assert publish.names(cfg) == publish.Names("origin", "dev", "framegate/dev")
     cfg.git_base = "release/1.x"  # a slash that is no remote
     assert publish.names(cfg).state == "framegate/release/1.x"
@@ -1139,7 +1139,7 @@ def test_pull_request_on_azure_devops(
 ) -> None:
     r = team.root
     cfg = load_config(r)
-    url = "https://contoso@dev.azure.com/contoso/Data%20Platform/_git/da-argos"
+    url = "https://contoso@dev.azure.com/contoso/Data%20Platform/_git/service-a"
     git(r, "remote", "set-url", "origin", url)
     n = publish.names(cfg)
     # a run with far more to say than the host's limit takes: the description still fits
@@ -1168,7 +1168,7 @@ def test_pull_request_on_azure_devops(
     assert create == [
         *("C:/tools/az.cmd", "repos", "pr", "create", "--detect", "false"),
         *("--organization", "https://dev.azure.com/contoso"),
-        *("--project", "Data Platform", "--repository", "da-argos"),
+        *("--project", "Data Platform", "--repository", "service-a"),
         *("--source-branch", "feature/demo", "--target-branch", "dev"),
         *("--title", "demo: a  b"),  # a batch file's arguments pass through cmd.exe
         *("--description", f"@{short}"),
@@ -1183,7 +1183,7 @@ def test_pull_request_on_azure_devops(
         assert f"## {title}\n" in text, title
     assert "1. add(): as planned (src/demo/__init__.py)\n" in text
     assert text.count("- point ") < 120 and "full text" not in text
-    base = "https://dev.azure.com/contoso/Data%20Platform/_git/da-argos"
+    base = "https://dev.azure.com/contoso/Data%20Platform/_git/service-a"
     assert lines[-1] == f"Pull request feature/demo -> dev created: {base}/pullrequest/412"
 
     # az without the devops extension: the page to open it by hand

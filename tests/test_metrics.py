@@ -6,7 +6,7 @@ from framegate.orchestrator import metric_counts
 
 
 def test_metric_counts_questions_parks_and_final_gate_failures() -> None:
-    """M5-freekick-review's row said questions 1 and gate_failures 0: one questions event holds
+    """A C# feature's row said questions 1 and gate_failures 0: one questions event holds
     four questions, two parks asked the human, and two final-gate runs failed."""
     events = [
         {"kind": "questions", "questions": "- Q1?\n- Q2?\n- Q3?\n- Q4?\n"},
@@ -16,7 +16,7 @@ def test_metric_counts_questions_parks_and_final_gate_failures() -> None:
         {"kind": "provisional", "label": "step 4", "question": "Test X is wrong."},
         {"kind": "final_gates", "passed": False},
         {"kind": "gate", "passed": True},
-        {"kind": "parked", "label": "steps 2, 3", "question": "Is Goal the goal event?"},
+        {"kind": "parked", "label": "steps 2, 3", "question": "Is Done the completion event?"},
         {"kind": "final_gates", "passed": False},
         {"kind": "gate", "passed": False},
         {"kind": "final_gates", "passed": True},

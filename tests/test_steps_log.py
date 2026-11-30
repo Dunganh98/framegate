@@ -19,26 +19,26 @@ Mode: bugfix
 ## Must not change
 | ID | Behavior to keep |
 |---|---|
-| FR-I-004 | A well-formed id that names no pump in scope is not refused (asked: only the form). |
+| FR-I-004 | A well-formed id that names no asset in scope is not refused (asked: only the form). |
 
 ## Suspected causes
 - H1: items stay unchecked (src/pkg/common.py: parse_force) -> FR-R-001
 - H2: `Refused` maps to exit 2 (src/pkg/cli.py: main) -> FR-R-001
-- H3: `asset in force` ignores unknown ids (src/pkg/step.py: plan_retrain) -> ruled out: no
+- H3: `asset in force` ignores unknown ids (src/pkg/step.py: plan_rebuild) -> ruled out: no
 """
 NOTE = """\
 ## Step 1 — validate
 - ROOT CAUSE: `parse_force` never validated the items.
-- RULED OUT: H2 (the retrain plan in step.py mis-matches ids): it only tests membership.
+- RULED OUT: H2 (the rebuild plan in step.py mis-matches ids): it only tests membership.
 - RULED OUT: H3 (cli.main does not turn Refused into exit 2): it already does.
 - RULED OUT: H7: nothing.
-- ASSUMPTION [FR-R-001]: a well-formed id that names no pump is not refused (plan.md says "asked").
+- ASSUMPTION [FR-R-001]: a well-formed id that names no asset is not refused (plan.md says "asked").
 - ASSUMPTION [FR-R-001]: an empty item between two commas is skipped, as before the fix.
 """
 GOOD = """\
 ## Step 1 — validate
 - RULED OUT: H2 (cli.main maps Refused to exit 2 already).
-- RULED OUT: H3: plan_retrain only sees a parsed set.
+- RULED OUT: H3: plan_rebuild only sees a parsed set.
 Assumptions: none
 """
 
@@ -57,7 +57,7 @@ def test_a_restated_spec_row_and_swapped_cause_numbers_fail(tmp_path: pathlib.Pa
         "  RULED OUT: H2 names step.py (the spec's H3); the spec's H2 is src/pkg/cli.py: main. "
         "Use the spec's cause numbers.",
         "  RULED OUT: H3 names main (the spec's H2); the spec's H3 is src/pkg/step.py: "
-        "plan_retrain. Use the spec's cause numbers.",
+        "plan_rebuild. Use the spec's cause numbers.",
         "  RULED OUT: H7: the spec's suspected causes have no H7.",
     ]
     # the note written again under the same heading takes the first one's place

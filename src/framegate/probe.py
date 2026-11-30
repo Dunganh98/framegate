@@ -1,6 +1,6 @@
 """`framegate probe`: the handful of project facts every run depends on, read in seconds.
 
-For `/framegate:setup`: one table the user confirms once per project. Seen live (da-argos):
+For `/framegate:setup`: one table the user confirms once per project. Seen live (a Python service):
 the setup trusted what it read in files, so the agents ran in the machine's Python instead
 of `.venv` and were told lint / format commands the project does not use.
 

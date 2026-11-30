@@ -332,7 +332,7 @@ def test_a_config_that_does_not_load_or_weakens_a_check_is_not_applied(
     assert not redo.forces_redo(p, "ok, done") and redo.forces_redo(p, "redo anyway")
 
 
-DA_CORE = """\
+SKELETON_REPORT = """\
 Root cause: the 11 skeleton tests fail before the feature (`pytest.fail("TODO")`).
 Fix owner: config
 Proposed fix: framegate.toml as it is now, plus this line in section [gates]:
@@ -345,7 +345,7 @@ Evidence:
 def test_a_config_fix_that_would_be_refused_is_not_offered_for_approval(
     demo_repo: DemoRepo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    weaker = config_change.proposed_weakening(DA_CORE, {"gates": {"mutation_score": 80}})
+    weaker = config_change.proposed_weakening(SKELETON_REPORT, {"gates": {"mutation_score": 80}})
     assert weaker == ["gates.regression_baseline: not set -> true"]  # as seen live
     fine = "Proposed fix: [gates] `regression_timeout = 7200` and [agents] `max_turns = 90`"
     assert config_change.proposed_weakening(fine, {}) == []
@@ -356,7 +356,7 @@ def test_a_config_fix_that_would_be_refused_is_not_offered_for_approval(
     orch = Orchestrator(cfg, get_adapter(cfg), echo=lambda s: None)
     report = cfg.feature_out("demo") / "diagnosis.md"
     report.parent.mkdir(parents=True, exist_ok=True)
-    monkeypatch.setattr(orch, "agent", lambda *a, **k: report.write_text(DA_CORE, "utf-8"))
+    monkeypatch.setattr(orch, "agent", lambda *a, **k: report.write_text(SKELETON_REPORT, "utf-8"))
     gate = gates.GateReport(False, "x", failed=["lint"])
     found = orch.diagnose("demo", {"fail_streak": 2}, "step 1 - add", ["DEMO-R-001"], gate)
     assert found["owner"] == "setup" and "approve" not in found["question"]

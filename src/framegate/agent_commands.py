@@ -2,7 +2,7 @@
 
 Both come from the same list: the project's effective lint / format / typecheck / imports
 commands (`[gates.commands]`, else the adapter's defaults), as an agent types them. Seen
-live (da-argos): the brief named `ruff check orchestrator tests` and `ruff format ...`
+live (a Python service): the brief named `ruff check orchestrator tests` and `ruff format ...`
 while the project checks with `python -m ruff check` over five source folders and formats
 with black; the reviewer and the triage agent ran the brief's command and were denied, and
 `ruff format` would have reformatted a black project.

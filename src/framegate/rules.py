@@ -21,18 +21,13 @@ import json
 import pathlib
 import re
 import shlex
-import sys
+import tomllib
 from collections.abc import Sequence
 from typing import Any
 
 from framegate import red_tree
 from framegate.adapters.base import Check, CheckResult, LanguageAdapter, run_command
 from framegate.config import Config
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:  # pragma: no cover - exercised only on 3.10
-    import tomli as tomllib
 
 #: the start of every rule check's name (final repair: the implementer owns it)
 NAME = "project rule"

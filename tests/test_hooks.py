@@ -385,7 +385,7 @@ def test_shell_form_problems(command: str, problem: str) -> None:
 @pytest.mark.parametrize(
     "command",
     [
-        'dotnet test FCSim.slnx -c Release --filter "(Req=A|Req=B)&(Category!=Slow)"',
+        'dotnet test App.slnx -c Release --filter "(Req=A|Req=B)&(Category!=Slow)"',
         'dotnet test -c Release --logger "console;verbosity=minimal"',
         "dotnet test -c Release --logger 'trx;LogFileName=x.trx'",
         "dotnet build App.slnx -c Release 2>&1",

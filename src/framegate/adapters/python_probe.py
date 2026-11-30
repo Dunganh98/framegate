@@ -1,7 +1,7 @@
 """What a Python project's own files say about its tools and layout, for `framegate probe`
 (the python adapter's part). Only files are read here; nothing is run.
 
-Seen live (da-argos): the project formats with black and lints with `python -m ruff`, the
+Seen live (a Python service): the project formats with black and lints with `python -m ruff`, the
 setup took framegate's defaults (ruff format) without a word, and the agents were told
 commands the project does not use.
 """
@@ -10,13 +10,8 @@ from __future__ import annotations
 
 import pathlib
 import re
-import sys
+import tomllib
 from typing import Any
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:  # pragma: no cover
-    import tomli as tomllib
 
 #: top-level folders that are never a source folder
 NOT_SOURCE = {"tests", "test", "docs", "doc", "build", "dist", "venv", "env", "node_modules"}

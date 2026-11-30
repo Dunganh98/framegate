@@ -2,13 +2,45 @@
 
 A replay takes a real commit of a project, turns it into a task, and lets framegate deliver it
 in a sandbox that holds the code before that commit. The commit's own tests are hidden and
-used afterwards as the score. It measures framegate; why and by which rules:
-[replay-candidates.md](replay-candidates.md).
+used afterwards as the score. Two uses: compare framegate versions on the same tasks (cost,
+time, final-gate rounds, hidden tests passed), and find a new project's environment and config
+problems before its first real feature.
 
     framegate replay candidates.md
 
 Needs: git, the `claude` CLI with the framegate plugin installed user-wide, and `uv` (without
 it: `venv` and `pip`). Python projects only: the hidden tests run with pytest.
+
+## Choosing a candidate
+
+- **A usable commit** changes source code and tests (a refactor may change no test), is small
+  (about 12 source files and 700 changed source lines at most), changes no CI or deploy file,
+  and its tests need no external service. A test that needs an optional package is noted and
+  the package installed (`install`).
+- **Ground truth is the commit's tests, not its diff.** The agent's code may differ and be
+  right. Only tests that fail on the parent and pass on the commit count; the check below
+  drops a candidate without one. Tests that name a new member fail to import or compile on the
+  parent: the stub the agent needs gives away part of the answer.
+- **Extra tests** (`extra`) where the commit's tests are thin: they fail on the parent, pass on
+  the commit and count like hidden tests.
+- **Probes** (`probes`) for what must not change: they pass on the parent and on the commit. A
+  result that passes the hidden tests and fails a probe "broke a rule".
+- **The task text does not come from the diff.** It comes from the commit message, the ticket,
+  and the doc lines the commit itself changed (they are not in the parent). It is short, like
+  a ticket: no function, file or test names. Version bumps and unrelated edits in the commit
+  are not part of the task.
+- **What the user knows beyond the ticket is a fact** (`### Facts`): a detail the hidden tests
+  depend on (a public name, a signature, an error message, an edge-case rule), one per line
+  with its topic words. The driver gives it only when asked; the results count the facts used.
+- **A skipped hidden test is "not proven", not a pass.** Install what `importorskip` needs.
+- **Seed-pinned tests** fail a correct fix that draws random numbers in another order: avoid
+  such commits or keep them out of a measure.
+- **Old trees.** A commit from before the project's current layout may need its own config.
+- **Measure on held-out sets.** A set framegate was changed for proves little afterwards; for
+  a project's setup, keep some commits for learning and measure on the others. Three to five
+  runs show that something is broken, not that a setting is better. The human picks what goes
+  into `project.md`.
+- **Not measured:** the spec dialogue with a real user and the human's time at the gates.
 
 ## The candidates file
 
@@ -19,10 +51,10 @@ Text before the first section is ignored. `framegate replay --template` prints a
 # Replay candidates
 
 ## released-lock-free-at-once
-- repo: ../da-otto
-- commit: fd83df7
+- repo: ../service-a
+- commit: 1a2b3c4
 - kind: bugfix
-- tests: tests/test_controller.py
+- tests: tests/test_locks.py
 - probes: tests/test_lock_rules.py
 - extra: tests/test_lock_after_release.py
 - pythonpath: ., platform

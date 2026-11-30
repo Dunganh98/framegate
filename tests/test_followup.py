@@ -186,12 +186,12 @@ def test_items_outside_the_repository_have_one_form() -> None:
     same text in the kept list. Shown apart, never mixed with the repository's items."""
     spec = (
         "## Pipeline follow-up\n- ci/unit.yml: add the folder\n"
-        "- OUTSIDE [vault kv/argos]: add the queue password (the runner logs in with it)\n"
+        "- OUTSIDE [vault kv/service-a]: add the queue password (the runner logs in with it)\n"
         "- `outside follow-up` [prod database] run migration 0042\n\n## Next\n"
     )
     assert followup.parse_spec(spec) == [
         "ci/unit.yml: add the folder",
-        "OUTSIDE [vault kv/argos]: add the queue password (the runner logs in with it)",
+        "OUTSIDE [vault kv/service-a]: add the queue password (the runner logs in with it)",
         "OUTSIDE [prod database]: run migration 0042",
     ]
     notes = (

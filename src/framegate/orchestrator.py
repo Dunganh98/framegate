@@ -698,7 +698,7 @@ WAKE_POLL_S = 5.0
 
 
 def now_utc() -> datetime.datetime:
-    return datetime.datetime.now(datetime.timezone.utc)
+    return datetime.datetime.now(datetime.UTC)
 
 
 def sleep_until(until: datetime.datetime, wake: pathlib.Path | None = None) -> bool:
@@ -3289,7 +3289,7 @@ class Orchestrator:
         reviewer run, no final checks (a whole-suite run among them), no summary run. The final
         gate comes at once with the parked items; its brief is generated (no final_brief.md),
         and final_gates.md / final_summary.md say why they are empty. Seen live
-        (runner-skeleton): four parked steps, then a review, a 66 s suite run and a summary
+        (a port): four parked steps, then a review, a 66 s suite run and a summary
         run about nothing."""
         d = self.fdir(feature)
         parked = prog.get("parked") or []
@@ -3967,8 +3967,8 @@ class Orchestrator:
             return
         steps = plan_steps(self.cfg, feature)
         # the feature's tests in every mode; the whole suite runs once, in the final gates
-        # that follow at once (live: a helper extraction ran it three times, FCSim; two
-        # small fix runs cost 9 minutes of suite runs, da-argos)
+        # that follow at once (live: a helper extraction ran it three times; two small fix
+        # runs cost 9 minutes of suite runs)
         reqs = self.fix_ids(feature, prog)
         task = self.task_text(
             "STRUCTURE",

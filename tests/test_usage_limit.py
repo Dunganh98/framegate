@@ -15,7 +15,7 @@ from framegate.usage_limit import UsageLimit, clock_reset, detect_usage_limit, w
 
 SECOND = datetime.timedelta(seconds=1)
 
-UTC = datetime.timezone.utc
+UTC = datetime.UTC
 NOW = datetime.datetime(2026, 11, 10, 17, 0, tzinfo=UTC)
 FAST = "[gates.commands]\nlint = []\nformat = []\ntypecheck = []\n"
 
@@ -193,7 +193,7 @@ def test_unknown_zone_falls_back_to_local_time() -> None:
 
 
 def test_the_wait_ends_at_the_reset_ahead_or_after_the_default() -> None:
-    now = datetime.datetime(2026, 11, 24, 12, 0, tzinfo=datetime.timezone.utc)
+    now = datetime.datetime(2026, 11, 24, 12, 0, tzinfo=datetime.UTC)
     hour = datetime.timedelta(hours=1)
     assert wait_until(UsageLimit(now + hour, ""), now, 900, 60) == now + hour + 60 * SECOND
     assert wait_until(UsageLimit(now - hour, ""), now, 900, 60) == now + 960 * SECOND

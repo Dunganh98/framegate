@@ -5,6 +5,8 @@ import pathlib
 
 import pytest
 
+from conftest import git, init_git
+
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 ROOTS = ["src", "tests", "tools", "ci"]
 _spec = importlib.util.spec_from_file_location("check_rules", ROOT / "ci" / "check_rules.py")
@@ -76,6 +78,22 @@ def test_a_new_violation_fails_and_the_list_may_only_shrink(
     _write(tree, "x = 1\n")
     assert check_rules.main("allow.txt", ["src"]) == 1
     assert "allow-list says 401, is 0: lower it" in capsys.readouterr().out
+
+
+def test_forbid_names_the_tracked_lines_with_a_word(
+    tree: pathlib.Path,
+    tmp_path_factory: pytest.TempPathFactory,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    words = tmp_path_factory.mktemp("words") / "words.txt"
+    words.write_text("acme-corp\n\n", encoding="utf-8")
+    init_git(tree)
+    _write(tree, "x = 1\n# made for Acme-Corp\n")
+    (tree / "notes.md").write_text("acme-corporation\n", encoding="utf-8")
+    assert check_rules.cli(["--forbid", str(words)]) == 0
+    git(tree, "add", "-A")
+    assert check_rules.cli(["--forbid", str(words)]) == 1
+    assert capsys.readouterr().out.splitlines()[-1] == "forbid src/m.py:2: acme-corp"
 
 
 def test_the_committed_list_matches_the_tree(

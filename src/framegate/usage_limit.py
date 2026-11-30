@@ -70,7 +70,7 @@ def _zone(name: str | None) -> datetime.tzinfo | None:
     if not name:
         return None
     if name.upper() in ("UTC", "GMT", "ETC/UTC"):
-        return datetime.timezone.utc
+        return datetime.UTC
     try:
         import zoneinfo
 
@@ -113,7 +113,7 @@ def clock_reset(text: str, now: datetime.datetime) -> datetime.datetime | None:
 def _from_text(text: str, now: datetime.datetime) -> datetime.datetime | None:
     m = EPOCH_RE.search(text)
     if m:
-        return datetime.datetime.fromtimestamp(int(m.group(1)), datetime.timezone.utc)
+        return datetime.datetime.fromtimestamp(int(m.group(1)), datetime.UTC)
     return clock_reset(text, now)
 
 
@@ -124,7 +124,7 @@ def detect_usage_limit(
     unparseable run's result text is claude's stderr)."""
     if not result.get("is_error"):
         return None
-    now = now or datetime.datetime.now(datetime.timezone.utc)
+    now = now or datetime.datetime.now(datetime.UTC)
     event: UsageLimit | None = None
     for line in stdout.splitlines():
         line = line.strip()
@@ -142,7 +142,7 @@ def detect_usage_limit(
             continue
         resets = info.get("resetsAt")
         reset = (
-            datetime.datetime.fromtimestamp(resets, datetime.timezone.utc)
+            datetime.datetime.fromtimestamp(resets, datetime.UTC)
             if isinstance(resets, (int, float)) and resets > 0
             else None
         )

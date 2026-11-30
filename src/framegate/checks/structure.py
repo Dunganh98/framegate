@@ -1,8 +1,8 @@
 """Structure report for the final gate (never blocking): sizes of the source files the feature
 changed, their longest methods, and new public types the code map does not mention.
 
-Seen live (FCSim M5-freekick-review): SetPieceShotModel.cs grew to 694 lines, mixing the kick
-model with the review calculators; every check passed and nobody saw it until the PR. The human
+Seen live (a C# feature): one model file grew to 694 lines, mixing the model with the
+report calculators; every check passed and nobody saw it until the PR. The human
 owns what each class is for and how the classes work together, so a file over `[gates]
 max_file_lines` becomes a question at the final gate, and a new public type missing from the code
 map (`[docs] code_map`) is a warning there.

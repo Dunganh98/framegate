@@ -1,7 +1,7 @@
 """The commands an agent's task names are the project's own, and its tool rules allow them.
 
-Seen live (da-argos): the brief named `ruff check orchestrator tests` and `ruff format` while
-the project lints with `python -m ruff check` over five source folders and formats with black;
+Seen live (a Python service): the brief named `ruff check orchestrator tests` and `ruff format`
+while the project lints with `python -m ruff check` over five source folders and formats with black;
 the reviewer and the triage agent ran the brief's command and were denied."""
 
 from __future__ import annotations
@@ -27,8 +27,8 @@ from framegate.config import load_config, parse_config
 from framegate.orchestrator import BRIEF_PHASES, TASK_PHASE, Orchestrator
 from framegate.setup_checks import BRIEF_RUN_PHASES, denied_brief_commands, renamed_names
 
-#: da-argos: black as formatter, ruff through the interpreter, no type check, five roots
-ARGOS: dict[str, Any] = {
+#: a Python service: black as formatter, ruff through the interpreter, no type check, five roots
+BLACK_RUFF: dict[str, Any] = {
     "paths": {"src": ["model", "data", "orchestrator", "utils", "platform/services"]},
     "python": {"pytest_args": ["-m", "not integration and not spark"]},
     "gates": {
@@ -131,7 +131,7 @@ def test_pytest_through_the_project_interpreter_is_allowed(tmp_path: pathlib.Pat
 def test_the_projects_own_commands_are_named_and_allowed(tmp_path: pathlib.Path) -> None:
     """black where the project formats with black, every source folder, no disabled command;
     nothing of the adapter's defaults is left in the brief or in the rules."""
-    a = adapter(tmp_path, ARGOS)
+    a = adapter(tmp_path, BLACK_RUFF)
     roots = "model data orchestrator utils platform/services tests"
     assert [" ".join(c) for c in a.agent_commands()] == [
         f"python -m ruff check {roots}",
@@ -165,7 +165,7 @@ def test_the_projects_own_commands_are_named_and_allowed(tmp_path: pathlib.Path)
 def test_a_run_without_lint_tools_is_not_told_to_lint(tmp_path: pathlib.Path) -> None:
     """The reviewer and the triage agent have no lint rules: their brief says so instead of
     naming a command that is denied."""
-    a = adapter(tmp_path, ARGOS)
+    a = adapter(tmp_path, BLACK_RUFF)
     for phase in ("REVIEW", "TRIAGE", "TEST_REVIEW", "DIAGNOSIS"):
         brief = a.conventions_brief(a.allowed_tools(phase))
         assert "ruff" not in brief and "black" not in brief, phase
@@ -209,7 +209,7 @@ def test_dotnet_and_generic(tmp_path: pathlib.Path) -> None:
     assert "`golangci-lint run src`, `gofmt -w <files>`" in g.conventions_brief()
 
 
-@pytest.mark.parametrize("name", ["python", "argos", "dotnet", "dotnet-own", "generic"])
+@pytest.mark.parametrize("name", ["python", "black-ruff", "dotnet", "dotnet-own", "generic"])
 def test_every_command_a_brief_names_is_allowed(tmp_path: pathlib.Path, name: str) -> None:
     """The invariant, per adapter and per phase that gets the brief: every command the brief
     names (its test commands, its lint line) is allowed by that phase's tool rules; and every
@@ -217,7 +217,7 @@ def test_every_command_a_brief_names_is_allowed(tmp_path: pathlib.Path, name: st
     own = {"gates": {"commands": {"lint": ["dotnet", "roslynator", "analyze", "App.sln"]}}}
     a = {
         "python": lambda: adapter(tmp_path, {}),
-        "argos": lambda: adapter(tmp_path, ARGOS),
+        "black-ruff": lambda: adapter(tmp_path, BLACK_RUFF),
         "dotnet": lambda: dotnet_adapter(tmp_path, {}),
         "dotnet-own": lambda: dotnet_adapter(tmp_path, own),
         "generic": lambda: adapter(tmp_path, GENERIC),

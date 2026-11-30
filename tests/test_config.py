@@ -363,7 +363,7 @@ def test_turn_caps(tmp_path: pathlib.Path) -> None:
 
 
 def test_budget_caps(tmp_path: pathlib.Path) -> None:
-    """Defaults ~3x the live FCSim cost per run; [phases.<P>] wins over [agents]; 0 = no cap."""
+    """Defaults ~3x the live cost per run; [phases.<P>] wins over [agents]; 0 = no cap."""
     cfg = parse_config(tmp_path, {})
     caps = {p: cfg.budget_cap(p) for p in ("TESTS", "TEST_REVIEW", "IMPLEMENT", "RETRO")}
     assert caps == {"TESTS": 2.0, "TEST_REVIEW": 1.5, "IMPLEMENT": 1.5, "RETRO": 3.0}

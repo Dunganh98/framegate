@@ -1,6 +1,6 @@
 """Detect a `claude -p` run that did no work because the API could not be reached.
 
-Seen live (da-argos, 2026-11-14): an implementer run ended after one turn with the result
+Seen live (2026-11-14): an implementer run ended after one turn with the result
 "API Error: Can't reach the API server - check your internet or DNS (ENOTFOUND)", cost 0,
 subtype "success". The step gate then ran on the untouched stub and the failure counted as
 attempt 1 of 3. Such a run says nothing about the task: it is repeated after a short wait,

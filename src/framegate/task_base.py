@@ -1,7 +1,7 @@
 """The base the task's own lines are counted against.
 
 The gates format a changed file whole: formatting debt from before the task is fixed with
-it. Seen live (da-otto): the formatter re-wrapped 36 old lines of a touched file, diff
+it. Seen live: the formatter re-wrapped 36 old lines of a touched file, diff
 coverage counted them as changed and failed on 9 old lines without a test; the fix itself
 was covered.
 

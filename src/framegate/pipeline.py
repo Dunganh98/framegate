@@ -29,7 +29,7 @@ from __future__ import annotations
 import json
 import pathlib
 import re
-import sys
+import tomllib
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
@@ -67,11 +67,6 @@ from framegate.state import (
     set_phase,
     switch_branch,
 )
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:  # pragma: no cover - exercised only on 3.10
-    import tomli as tomllib
 
 if TYPE_CHECKING:
     from framegate.orchestrator import Orchestrator

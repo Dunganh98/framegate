@@ -1,7 +1,7 @@
 """A run that did no work because the API could not be reached is repeated after a short
 wait: no gate run, no attempt counted; still unreachable -> the run stops and can be resumed.
 
-Seen live (da-argos): result "API Error: Can't reach the API server ... (ENOTFOUND)", one turn,
+Seen live: result "API Error: Can't reach the API server ... (ENOTFOUND)", one turn,
 cost 0, subtype "success"; the step gate ran on the stub and the failure was "attempt 1 of 3"."""
 
 from __future__ import annotations

@@ -339,22 +339,22 @@ def test_builtin_names_and_outside_items(
         "# Pipeline follow-up: img\n\n"
         "- [ ] src/demo/Dockerfile: install libpq (the new driver needs it)\n"
         "- [ ] docker-compose.dev.yml: add the queue service (the runner needs it)\n"
-        "- [ ] OUTSIDE [CI variable group argos-dev]: add QUEUE_URL (the job reads it)\n"
+        "- [ ] OUTSIDE [CI variable group service-a-dev]: add QUEUE_URL (the job reads it)\n"
         "- [x] outside [vault]: rotate the token (it was in a log) (from the spec)\n"
     )
     write(repo, "specs/img/pipeline_followup.md", listed)
     cfg = load_config(repo)
     one, two, three, four = followup.read_list(cfg, "img")
     assert (one.outside, three.outside, four.outside) == (False, True, True)
-    assert three.file == "" and three.text.startswith("OUTSIDE [CI variable group argos-dev]: ")
-    assert three.shown() == "CI variable group argos-dev: add QUEUE_URL (the job reads it)"
+    assert three.file == "" and three.text.startswith("OUTSIDE [CI variable group service-a-dev]: ")
+    assert three.shown() == "CI variable group service-a-dev: add QUEUE_URL (the job reads it)"
     assert (followup.open_count(cfg, "img"), followup.outside_count(cfg, "img")) == (2, 1)
 
     assert af("pipeline", "img") == 0
     out = capsys.readouterr().out
     assert "List (specs/img/pipeline_followup.md): 2 open of 2 item(s)" in out
     assert "Outside the repository: by hand, not this task: 1 to do, 1 ticked" in out
-    assert "  - CI variable group argos-dev: add QUEUE_URL (the job reads it)" in out
+    assert "  - CI variable group service-a-dev: add QUEUE_URL (the job reads it)" in out
     assert "  - [x] vault: rotate the token" in out
     for rel in ("src/demo/Dockerfile", "docker-compose.dev.yml"):
         assert guard(repo, rel)[0] == 0, rel
@@ -375,7 +375,7 @@ def test_builtin_names_and_outside_items(
     assert "approved: 2 item(s) ticked, 0 left open; 2 file(s) committed" in out
     assert "Outside the repository: by hand, not this task: 1 to do" in out
     text = (repo / "specs/img/pipeline_followup.md").read_text(encoding="utf-8")
-    assert "- [ ] OUTSIDE [CI variable group argos-dev]" in text  # never ticked by the task
+    assert "- [ ] OUTSIDE [CI variable group service-a-dev]" in text  # never ticked by the task
     assert text.count("- [x] ") == 3
 
     # the publish split is by the same definition
