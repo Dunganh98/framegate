@@ -86,8 +86,8 @@ How a machine gets the new version:
     on Windows `uv tool install --force` fails on the running `framegate.exe` ("Failed to
     install entrypoint ... os error 32") after it replaced the package, which then broke the
     running process (checked 2026-11-14 in a temporary tool folder);
-  - the project environment's workflow tools at the tool's version (python: the framegate
-    pytest plugin in the project interpreter; before, a project kept the version of its
+  - the project environment's workflow tools at the tool's version (python: the
+    `framegate-pytest` plugin package in the project interpreter; before, a project kept the version of its
     first `install-tools` for ever): it runs `install-tools --update` itself and prints
     `UPDATED: ...` (with a `CHANGED versions` line, if pinned packages moved);
   - a session whose skills are older than the plugin on disk (Claude Code updated it in the

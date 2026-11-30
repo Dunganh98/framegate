@@ -92,8 +92,9 @@ A file with a mistake is refused with the line and what is wrong.
 ## What happens per candidate
 
 1. **Sandbox.** A clone cut at the parent commit: the commit and everything later is not
-   reachable, there is no remote. It gets its own `.venv` with the project, pytest and the
-   framegate that runs the command. The commit's tests, its patch and its message go to
+   reachable, there is no remote. It gets its own `.venv` with the project, pytest and
+   framegate's pytest plugin, in the Python the candidate names; the framegate that runs the
+   command goes into an environment of its own beside it (`tool/`). The commit's tests, its patch and its message go to
    `answers/`. The task text goes to the driver's folder as `task.md`, the facts as
    `facts.md`.
 2. **Check.** The commit's tests run on the parent and on the commit. The tests that fail on

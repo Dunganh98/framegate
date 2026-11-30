@@ -20,7 +20,7 @@ from typing import Any
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 
-from framegate import __version__, doc_blocks, known_red, pytools, release_requirement
+from framegate import __version__, doc_blocks, known_red, plugin_pkg, pytools
 from framegate.adapters import python_callers, python_env, python_port, python_probe, wsl
 from framegate.adapters.base import (
     Check,
@@ -320,11 +320,10 @@ class PythonAdapter(LanguageAdapter):
         a framegate.toml also the lint / format / type tools its gate commands name (before
         it exists the commands are not settled: `/framegate:setup` may switch one off)."""
         src = framegate_source()
-        # from a checkout: that source tree; else this version from its git tag (the package
-        # is not published on PyPI)
-        own = ("-e", str(src)) if src is not None else (release_requirement(),)
+        # the plugin's own package: from a checkout that folder, else from the git tag
+        own = plugin_pkg.requirement(src)
         reqs = [
-            pytools.ToolReq("framegate", own, "pytest plugin: req marker, --req"),
+            pytools.ToolReq(plugin_pkg.MODULE, own, "pytest plugin: req marker, --req"),
             pytools.ToolReq("pytest", ("pytest",), "tests"),
             pytools.ToolReq("pytest_cov", ("pytest-cov",), "coverage"),
             pytools.ToolReq("hypothesis", ("hypothesis",), "property tests"),
@@ -368,15 +367,7 @@ class PythonAdapter(LanguageAdapter):
     def tools_version(self) -> str | None:
         """The version of the framegate package (the pytest plugin) in the project
         interpreter; "" = not installed there."""
-        code, out = run_command(
-            [
-                self.python,
-                "-c",
-                "import importlib.metadata as m; print(m.version('framegate'))",
-            ],
-            self.root,
-        )
-        return out.strip().splitlines()[-1].strip() if code == 0 and out.strip() else ""
+        return plugin_pkg.version(self.python, self.root)
 
     def install_tools(
         self, dry_run: bool, echo: Callable[[str], None], update: bool = False
@@ -386,11 +377,15 @@ class PythonAdapter(LanguageAdapter):
             self.python,
             self.root,
             self.tool_requirements(),
-            self._has_module,
+            plugin_pkg.checker(self._has_module),
             dry_run,
             echo,
-            update=("framegate",) if stale else (),
+            update=(plugin_pkg.MODULE,) if stale else (),
         )
+        if code == 0 and not dry_run:
+            installer = pytools.installer_for(self.python, self._has_module("pip"))
+            if plugin_pkg.drop_old(self.python, self.root, self._has_module, installer):
+                echo("Removed the whole framegate package there: only its plugin is needed.")
         if code == 0 and stale and not dry_run and self.tools_version() != __version__:
             echo(
                 f"error: the project interpreter still has framegate {self.tools_version()}, "
@@ -401,7 +396,7 @@ class PythonAdapter(LanguageAdapter):
 
     def tool_report(self) -> list[tuple[str, bool, str]]:
         out = []
-        ok = self._has_module("framegate")
+        ok = plugin_pkg.present(self._has_module)
         hint = "run: framegate install-tools"
         out.append(("framegate (pytest plugin: --req)", ok, self.python if ok else hint))
         out.append(self._agent_python_report())
@@ -1099,8 +1094,9 @@ class PythonAdapter(LanguageAdapter):
         Returns (requirements, -r files, stamp)."""
         reqs, files = collect_requirements(self.root)
         own = framegate_source()
-        reqs = [r for r in reqs if not (own and req_name(r) == "framegate")]
-        reqs += ["mutmut>=3", "pytest", "hypothesis"] + ([w(own)] if own else [])
+        reqs = [r for r in reqs if not (own and req_name(r) in plugin_pkg.NAMES)]
+        plugin = [w(own / plugin_pkg.FOLDER)] if own else []
+        reqs += ["mutmut>=3", "pytest", "hypothesis", *plugin]
         reqs = [translate_drive_paths(r, w) for r in reqs]
         digest = hashlib.sha256()
         digest.update(json.dumps([MUTMUT_ENV_VERSION, __version__, reqs]).encode("utf-8"))
@@ -1277,7 +1273,7 @@ class PythonAdapter(LanguageAdapter):
 
     def init_note(self) -> str:
         return (
-            "add framegate (pinned) to the project's dev dependencies; its pytest plugin "
+            "add framegate-pytest (pinned) to the project's dev dependencies; the plugin "
             "provides the `req` marker and `--req`. Remove any conftest.py that defines `--req`."
         )
 
@@ -1286,9 +1282,9 @@ class PythonAdapter(LanguageAdapter):
             "      - uses: actions/setup-python@v5\n"
             "        with:\n"
             '          python-version: "3.12"\n'
-            "      # adapt: install the project with its dev dependencies (framegate pinned,\n"
-            "      # pytest, ruff, mypy, pytest-cov, diff-cover, hypothesis, mutmut)\n"
-            '      - run: pip install -e ".[dev]"\n'
+            "      # adapt: the project's Python and its dev dependencies (framegate-pytest,\n"
+            "      # pytest, ruff, mypy, pytest-cov, diff-cover, hypothesis, mutmut); the tool:\n"
+            f'      - run: pip install -e ".[dev]" && pipx install "{plugin_pkg.TOOL}"\n'
         )
 
 
@@ -1443,7 +1439,7 @@ SCOPE_PLUGIN = "framegate_req_plugin"
 def scope_plugin_missing(reqs: Sequence[str]) -> bool:
     """Do the WSL venv's requirements leave framegate out (not run from a source tree, not
     named by the project)? Then its pytest plugin goes along as a file."""
-    return framegate_source() is None and "framegate" not in map(req_name, reqs)
+    return framegate_source() is None and not plugin_pkg.NAMES & set(map(req_name, reqs))
 
 
 def collect_requirements(root: pathlib.Path) -> tuple[list[str], list[pathlib.Path]]:

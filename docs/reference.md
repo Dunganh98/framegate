@@ -586,6 +586,13 @@ to open follow-up lists. Later specs see the entries on their files; a spec that
 `Resolves:` and the task's end removes it.
 Why: every "later" stays visible, and no gate asks the same thing in the next task.
 
+**The project's Python** (`plugin_pkg.py`, `pytest-plugin/`). framegate runs in its own environment
+(Python 3.12 or newer). A Python project's environment gets one thing from it: the pytest plugin, as
+the package `framegate-pytest` (Python 3.8 or newer), installed by `framegate install-tools` and kept
+at the tool's version. An environment that still holds the whole `framegate` package from an older
+version gets the plugin package and loses the other on the next update.
+Why: a project keeps the Python it runs on; only framegate's own code needs a new one.
+
 **Tool calls and red tests** (`tool_calls.py`, `red_ids.py`). Every agent run logs its tool calls:
 counts per tool and the failed ones in its event, one row per call in `out/<f>/tool_calls.jsonl`.
 Every step and final gate logs its failing tests per spec ID; tests red before the task, contested

@@ -16,6 +16,7 @@ dotnet = ["diff-cover>=9"]
 
 [project.scripts]
 framegate = "framegate.cli:main"
+framegate-replay-guard = "framegate.replay.guard:cli"
 
 [project.entry-points.pytest11]
 framegate = "framegate.pytest_plugin"

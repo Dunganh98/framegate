@@ -25,7 +25,7 @@ comment-history tests/test_e2e.py 1
 comment-history tests/test_followup.py 1
 comment-history tests/test_publish.py 2
 docstring ci/check_rules.py 1
-docstring src/framegate/__init__.py 2
+docstring src/framegate/__init__.py 1
 docstring src/framegate/adapters/__init__.py 2
 docstring src/framegate/adapters/base.py 100
 docstring src/framegate/adapters/csharp.py 15
@@ -113,7 +113,7 @@ docstring src/framegate/replay/chat.py 6
 docstring src/framegate/replay/guard.py 4
 docstring src/framegate/replay/limit.py 5
 docstring src/framegate/replay/run.py 12
-docstring src/framegate/replay/sandbox.py 15
+docstring src/framegate/replay/sandbox.py 14
 docstring src/framegate/replay/score.py 22
 docstring src/framegate/report.py 10
 docstring src/framegate/retro.py 20
@@ -222,7 +222,7 @@ file-size src/framegate/adapters/csharp.py 585
 file-size src/framegate/adapters/dotnet.py 1657
 file-size src/framegate/adapters/generic.py 424
 file-size src/framegate/adapters/mutmut_runner.py 421
-file-size src/framegate/adapters/python.py 1487
+file-size src/framegate/adapters/python.py 1483
 file-size src/framegate/chat.py 699
 file-size src/framegate/checks/spec_lint.py 523
 file-size src/framegate/cli.py 611
@@ -239,7 +239,7 @@ file-size src/framegate/probe.py 624
 file-size src/framegate/publish.py 1417
 file-size src/framegate/references.py 708
 file-size src/framegate/replay/run.py 412
-file-size src/framegate/replay/sandbox.py 512
+file-size src/framegate/replay/sandbox.py 496
 file-size src/framegate/replay/score.py 549
 file-size src/framegate/retro.py 654
 file-size src/framegate/setup_cmd.py 677

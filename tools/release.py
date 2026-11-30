@@ -28,6 +28,7 @@ VERSION_LINES = {
     "pyproject.toml": '^version = "{v}"$',
     "src/framegate/__init__.py": '^__version__ = "{v}"$',
     "plugin/.claude-plugin/plugin.json": '^  "version": "{v}",$',
+    "pytest-plugin/pyproject.toml": '^version = "{v}"$',
 }
 #: files where every mention of the version is replaced; they must name it
 VERSION_TEXTS = ("docs/plugin.md", "docs/migrate-from-agentflow.md")
