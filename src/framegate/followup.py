@@ -9,7 +9,7 @@ change is a separate step after the feature.
 **Reference follow-up.** A reference (another project, read-only; references.py) is never
 changed by a feature either. What the REFERENCE should change because of this feature (a bug
 fixed here that the reference shares, a deliberate improvement of a port) is work for that
-project. Seen live (da-argos, a runner ported from da-otto): the reviewer found a crash the
+project. Seen live (a runner ported from a sibling repository): the reviewer found a crash the
 reference has too; it was fixed in the port, and nothing recorded that the reference still
 has it.
 

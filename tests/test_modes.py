@@ -234,11 +234,11 @@ def test_feature_mode_is_unchanged(demo_repo: DemoRepo) -> None:
 def test_runs_after_the_review_are_checked_with_the_features_tests(
     demo_repo: DemoRepo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Live (FCSim): a helper extraction after the review ran the whole suite in the agent, in
-    its gate and again in the final gates. Live (da-argos): six gates, 21 minutes, two of
-    them for the small review-fix and structure-fix runs, directly before the final gates.
-    The structure fix, the review fixes and a final repair use the feature's tests (gate
-    scope "fix") in every mode; the whole suite runs once, in the final gates. Only the
+    """Live (a .NET project): a helper extraction after the review ran the whole suite in the
+    agent, in its gate and again in the final gates. Live (a Python service): six gates, 21
+    minutes, two of them for the small review-fix and structure-fix runs, directly before the
+    final gates. The structure fix, the review fixes and a final repair use the feature's tests
+    (gate scope "fix") in every mode; the whole suite runs once, in the final gates. Only the
     repair of a whole-suite failure is checked with the suite: that is the failing check."""
     r = demo_repo
     cfg = load_config(r.root)

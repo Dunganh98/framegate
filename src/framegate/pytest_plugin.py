@@ -2,10 +2,10 @@
 
 Usage in tests:
 
-    @pytest.mark.req("HI2-R-001", "HI2-E-003")
-    def test_health_index_empty_window_raises(): ...
+    @pytest.mark.req("WIN-R-001", "WIN-E-003")
+    def test_empty_window_raises(): ...
 
-`pytest --req HI2-R-001,HI2-E-003` runs only tests tagged with at least one of the IDs.
+`pytest --req WIN-R-001,WIN-E-003` runs only tests tagged with at least one of the IDs.
 `--req-paths tests/review` also keeps the tests under these paths (relative to the rootdir),
 tagged or not (the final gates' feature scope: the feature's IDs + the review tests).
 """

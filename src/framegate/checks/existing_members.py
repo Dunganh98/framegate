@@ -1,9 +1,9 @@
 """Existing members the feature's tests assert (a note for the test reviewer, never blocking).
 
-Seen live (M5-freekick-review): frozen tests asserted `rec.Goal == (Outcome == Goal)`, but
-`KeyMomentRecord.Goal` existed before the feature and meant something else (a foreseen goal,
-always false for set pieces). Nothing ran that claim before the tests were frozen: the stub's
-exception hid it in the red run, and the step parked a round later.
+Seen live (a C# feature): frozen tests asserted `rec.Done == (Outcome == Done)`, but
+`EventRecord.Done` existed before the feature and meant something else (a planned completion,
+always false for the new kind of event). Nothing ran that claim before the tests were frozen:
+the stub's exception hid it in the red run, and the step parked a round later.
 
 The scan lists every member that the feature's changed test files read inside an assertion
 (`Assert.*(...)` in C#, `assert` in Python) and that is declared only in code this feature did
@@ -66,8 +66,8 @@ COMMON = {
 
 _ASSERT_CALL = re.compile(r"\bAssert\.\w+\s*(?:<[^<>()]*>)?\s*\(")
 _GROUP = r"(?:\s*(?:\[[^\[\]]*\]|\([^()]*\)))*"
-#: a member chain that starts at a local (lowercase) name: `rec.Goal`, `k.Result.Outcome`,
-#: `recs[0].Goal`; `StrikeOutcome.Goal` (a type or enum value) starts upper case and is skipped
+#: a member chain that starts at a local (lowercase) name: `rec.Done`, `k.Result.Outcome`,
+#: `recs[0].Done`; `StepOutcome.Done` (a type or enum value) starts upper case and is skipped
 _CHAIN = re.compile(rf"(?<![\w.])[a-z_]\w*{_GROUP}(?:\s*\??\.\s*\w+{_GROUP})+")
 _MEMBER = re.compile(r"\??\.\s*([A-Z]\w*)")
 _MODS = (

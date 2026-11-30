@@ -345,9 +345,9 @@ def test_rejecting_the_code_a_doc_contradicts_starts_the_answer_run(demo_repo: D
 
 def test_a_place_is_the_same_with_and_without_its_line_numbers() -> None:
     """Seen live: the spec's and the run's proposal for one place, two deferred entries."""
-    spec = "docs/R.md, §9 flag lines (`[--force-retrain all|A,B]`): today: x -> proposed: y"
+    spec = "docs/R.md, §9 flag lines (`[--force-rebuild all|A,B]`): today: x -> proposed: y"
     run = (
-        "docs/R.md, §9 flag lines (`[--force-retrain all|A,B]`, lines ~349 and ~360): today: "
+        "docs/R.md, §9 flag lines (`[--force-rebuild all|A,B]`, lines ~349 and ~360): today: "
         "x -> proposed: z"
     )
     assert doc_proposals.key(spec) == doc_proposals.key(run)

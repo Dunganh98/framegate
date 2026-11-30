@@ -6,15 +6,10 @@ import fnmatch
 import os
 import pathlib
 import re
-import sys
+import tomllib
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:  # pragma: no cover - exercised only on 3.10
-    import tomli as tomllib
 
 CONFIG_FILE = "framegate.toml"
 #: the deferred-work list (deferred.py), committed with each task's final commit
@@ -305,8 +300,9 @@ DEFAULT_MAX_TURNS = {
 }
 FALLBACK_MAX_TURNS = 80
 #: --max-budget-usd per agent run when neither [phases.<P>] max_budget_usd nor
-#: [agents] max_budget_usd is set: about 3x the live FCSim costs per run (TESTS 0.69, TEST_REVIEW
-#: 0.42, IMPLEMENT 0.40, REVIEW 0.46, SUMMARY 0.39, RETRO 1.15 USD; 2026-11-09). 0 = no cap.
+#: [agents] max_budget_usd is set: about 3x the live costs per run on a .NET project (TESTS
+#: 0.69, TEST_REVIEW 0.42, IMPLEMENT 0.40, REVIEW 0.46, SUMMARY 0.39, RETRO 1.15 USD;
+#: 2026-11-09). 0 = no cap.
 DEFAULT_MAX_BUDGET_USD = {
     "TESTS": 2.0,
     "TEST_REVIEW": 1.5,

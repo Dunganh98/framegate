@@ -20,7 +20,7 @@ from framegate.config import load_config, parse_config
 
 BLACK_PROJECT = """\
 [project]
-name = "argos"
+name = "app-a"
 version = "0.1.0"
 
 [dependency-groups]
@@ -63,7 +63,7 @@ class FakeTools:
         self.root = root
         self.versions = versions
         self.commands: list[list[str]] = []
-        self.editable = [["argos", root.as_uri()], ["other", (root.parent / "x").as_uri()]]
+        self.editable = [["app-a", root.as_uri()], ["other", (root.parent / "x").as_uri()]]
 
     def run(self, cmd: list[str], cwd: pathlib.Path, **kw: object) -> tuple[int, str]:
         self.commands.append(list(cmd))
@@ -120,7 +120,7 @@ def test_other_tools_and_an_empty_project(tmp_path: pathlib.Path) -> None:
 def test_probe_before_the_config_exists(fake_tools: FakeTools) -> None:
     root = fake_tools.root
     init_git(root)
-    git(root, "remote", "add", "origin", "https://dev.azure.com/org/proj/_git/argos")
+    git(root, "remote", "add", "origin", "https://dev.azure.com/org/proj/_git/app-a")
     git(root, "add", "-A")
     git(root, "commit", "-qm", "one")
     lines: list[str] = []
@@ -151,14 +151,14 @@ def test_probe_before_the_config_exists(fake_tools: FakeTools) -> None:
     assert f"Source folders: orchestrator, runner {guessed}" in out
     assert f"Test folder: tests {guessed}" in out
     assert "Base branch: main (a branch of that name; origin/HEAD is not set)" in out
-    assert "Remote: origin on Azure DevOps, https://dev.azure.com/org/proj/_git/argos; 1 " in out
+    assert "Remote: origin on Azure DevOps, https://dev.azure.com/org/proj/_git/app-a; 1 " in out
     assert "State branch: off; suggested: no (a remote, one author address)" in out
     # the built-in names that exist here, by their path; the folder is a proposal
     assert "Locked deploy / CI paths: built in: Dockerfile, azure-pipelines.yml" in out
     assert "Lock candidates ([protected] extra): deploy/ (a folder with a deploy / CI name)" in out
     assert (
         'Reinstall ([env] refresh): ["python", "-m", "pip", "install", "-e", ".", "--no-deps"] '
-        "(candidate: argos is installed editable in the interpreter)"
+        "(candidate: app-a is installed editable in the interpreter)"
     ) in out
     assert "References: none" in out and lines[-1].startswith("Files: framegate.toml missing")
     # every tool was asked in the project's interpreter, each once; besides them only the
@@ -318,7 +318,7 @@ def test_machine_files_are_named_and_never_looked_into(
     root = fake_tools.root
     manifest = "apiVersion: apps/v1\nkind: Deployment\n"
     files = {
-        ".serena/project.yml": "name: argos\n",
+        ".serena/project.yml": "name: app-a\n",
         ".vscode/k8s.yml": manifest,
         ".idea/chart/Chart.yaml": "name: x\n",
         ".idea/infra/main.tf": "",

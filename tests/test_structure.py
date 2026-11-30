@@ -15,8 +15,8 @@ FAST = "[gates.commands]\nlint = []\nformat = []\ntypecheck = []\n"
 CSHARP = """\
 namespace Demo;
 
-/// <summary>Kick model.</summary>
-public sealed class SetPieceShotModel
+/// <summary>Price model.</summary>
+public sealed class PricingModel
 {
     public double Power(int a)
     {
@@ -32,7 +32,7 @@ public sealed class SetPieceShotModel
     public interface IHidden { }
 }
 
-public record struct Kick(int A);
+public record struct Quote(int A);
 """
 
 
@@ -54,11 +54,11 @@ def test_new_public_type_patterns() -> None:
     found = [
         m.group(1) for x in lines if (m := structure.PUBLIC_TYPE["dotnet"].match(x)) is not None
     ]
-    assert found == ["SetPieceShotModel", "IHidden", "Kick"]
+    assert found == ["PricingModel", "IHidden", "Quote"]
     assert structure.PUBLIC_TYPE["python"].match("+class Model:")
     assert not structure.PUBLIC_TYPE["python"].match("+class _Private:")
-    assert structure.GENERIC_TYPE.match("+export class Shot {").group(1) == "Shot"  # type: ignore[union-attr]
-    assert structure.GENERIC_TYPE.match("+pub struct Kick {").group(1) == "Kick"  # type: ignore[union-attr]
+    assert structure.GENERIC_TYPE.match("+export class Order {").group(1) == "Order"  # type: ignore[union-attr]
+    assert structure.GENERIC_TYPE.match("+pub struct Quote {").group(1) == "Quote"  # type: ignore[union-attr]
 
 
 def test_only_a_file_the_feature_made_longer_counts() -> None:
@@ -225,9 +225,9 @@ def test_code_map_lists_missing_public_types(demo_repo: DemoRepo) -> None:
     r.add_toml(FAST)
     r.scenario(code_map=True)
     # a new public type in the feature's code (the stubs are part of the spec commit)
-    (r.root / "src/demo/shot.py").write_text('class Shot:\n    """A shot."""\n', "utf-8")
+    (r.root / "src/demo/order.py").write_text('class Order:\n    """An order."""\n', "utf-8")
     to_final_gate(r)
-    assert r.progress()["code_map"] == {"exists": True, "updated": True, "missing": ["Shot"]}
+    assert r.progress()["code_map"] == {"exists": True, "updated": True, "missing": ["Order"]}
     assert "demo: code map" in git(r.root, "log", "--format=%s", "-5")
 
 

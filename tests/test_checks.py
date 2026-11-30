@@ -812,7 +812,7 @@ def test_refactor_counts_tagged_existing_tests_and_ignores_their_old_smells(
     tmp_path: pathlib.Path,
 ) -> None:
     """A refactor tags the existing tests that already pin a row instead of writing them again
-    (live, FCSim: 835 lines of new tests beside 789 lines of existing ones). The check says
+    (live, a .NET project: 835 lines of new tests beside 789 lines of existing ones). The check says
     which tests existed; a smell in an old test of a touched file is not the refactor's."""
     from framegate.checks import baseline
 

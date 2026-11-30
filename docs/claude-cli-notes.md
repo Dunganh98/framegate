@@ -130,7 +130,7 @@ event; both take the cap handling (docs/reference.md).
 
 `--max-turns N` caps the **API round trips** (assistant messages). The result's `num_turns`
 counts **messages on the user side**: the prompt + one per tool result, so parallel tool calls
-inflate it. Evidence: the live FCSim RETRO (`--max-turns 30`) reported `num_turns` 46 and ended
+inflate it. Evidence: a live RETRO on a .NET project (`--max-turns 30`) reported `num_turns` 46 and ended
 `success`; its transcript has 23 distinct assistant message ids (23 round trips <= 30) and 45 tool
 results (+ 1 prompt = 46). Probe (claude 2.1.321, haiku, 8 sequential `echo` calls,
 `--max-turns 3`): stopped with `error_max_turns` after 3 round trips, `num_turns` 4. So the cap
@@ -138,7 +138,7 @@ worked; only the reading of `num_turns` as turns was wrong. framegate now reads 
 (`--output-format stream-json --verbose`) and logs `turns` = distinct assistant message ids (what
 the cap counts) next to `messages` = `num_turns`; the phase table shows `turns`.
 
-## Verified in the live FCSim smoke run (2026-11-09, claude 2.1.319, Windows 11)
+## Verified in a live smoke run on a .NET project (2026-11-09, claude 2.1.319, Windows 11)
 
 | Item | Result |
 |---|---|
@@ -147,6 +147,6 @@ the cap counts) next to `messages` = `num_turns`; the phase table shows `turns`.
 | Multi-line task via stdin through the npm `.cmd` shim | Arrives intact (agent echoed three lines verbatim) |
 | Plugin hooks in `claude -p` (local-scope install) | PreToolUse blocks (`PreToolUse:Write hook error: ... [IMPLEMENT] Blocked write to tests/...`); Stop blocks on red tests (`Stop hook feedback: ... Tests are still failing`), then the agent continues |
 | Shell tool on Windows | Agents use the **PowerShell** tool as often as Bash. `Bash(...)` rules don't cover it; `PowerShell(<prefix> *)` rules do (framegate now emits both). `cd ... &&`, `;` chains and PATH prefixes are denied |
-| Project CLAUDE.md | Loaded in every headless run; FCSim's "read HANDOVER.md first" was not followed (0 reads in 9 runs) |
+| Project CLAUDE.md | Loaded in every headless run; the project's "read HANDOVER.md first" was not followed (0 reads in 9 runs) |
 
 Still open: whether `Bash(python -m pytest *)` matches the bare command without arguments.

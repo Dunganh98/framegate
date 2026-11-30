@@ -12,7 +12,7 @@ reason (`- <test name or node ID>: <reason>`): a scan ("no analytic name appears
 code"), a negative check ("X is not imported"), a structure test. Exactly those may pass
 ("passes by design"); a listed test that FAILS against the stubs is a failure, and so is a spec
 ID that only such tests prove (nothing would fail if it were not built). The list is general:
-a port carries such tests over from its reference (seen live, da-argos: a carried-over scan
+a port carries such tests over from its reference (seen live in a port: a carried-over scan
 failed this check in three rounds, and the test writer may not change a carried test), and a
 normal feature can have a structure test of its own.
 

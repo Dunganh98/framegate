@@ -148,7 +148,7 @@ def test_the_letter_decides_and_the_words_after_it_are_a_note() -> None:
     from framegate import defaults
 
     q = "[summary agent] A bare string. A: leave it (default) / B: keep a lone string."
-    assert takes_default(q, "A: leave it.\nBut tell the pump team.")
+    assert takes_default(q, "A: leave it.\nBut tell the other team.")
     assert not takes_default(q, "B\nas discussed")
     assert defaults.chosen(q, "option B: do it") == ("B", "do it")
     assert defaults.chosen(q, "2. the second") == ("B", "the second")

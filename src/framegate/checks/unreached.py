@@ -1,7 +1,7 @@
 """Assertions of the feature's tests that never ran (final gate, after the coverage run).
 
-Seen live (M5-reach-by-save-chance): a test asserted `SaveChance > 0` only `if` the shot was
-saved; the pinned match has no saved shot, so the line never ran and the test passed. The
+Seen live (a C# feature): a test asserted `Refund > 0` only `if` the order was cancelled;
+the pinned data has no cancelled order, so the line never ran and the test passed. The
 test-smell scan sees loops over picked cases, not an `if`; the test writer raised it as a
 question, and nothing mechanical stopped it.
 

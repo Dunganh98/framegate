@@ -54,7 +54,7 @@ def record(limit: UsageLimit | None) -> dict[str, Any]:
 
 def wait_seconds(hit: dict[str, Any], now: datetime.datetime | None = None) -> float | None:
     """Seconds until the candidate runs again; None: the reset is beyond WAIT_MAX_HOURS."""
-    now = now or datetime.datetime.now(datetime.timezone.utc)
+    now = now or datetime.datetime.now(datetime.UTC)
     try:
         reset = datetime.datetime.fromisoformat(str(hit.get("reset")))
     except ValueError:

@@ -1,5 +1,5 @@
 """`framegate spec-check`: rules in design.md without a spec ID, and "Assigned as" code that is
-not in the file the spec names. Both from the M5-moment-scan retro."""
+not in the file the spec names. Both from the retro of a C# feature."""
 
 from __future__ import annotations
 
@@ -32,8 +32,8 @@ EXISTING = """\
 ## Existing data this spec reads
 | Words in the spec | Exact member / event | Set where (file: method) | Assigned as (code, copied) |
 |---|---|---|---|
-| his number | `Event.player` | events.py: record | `player = shooter.index` |
-| his id | `Event.player` | src/demo/events.py: record | `player = shooter.player_id` |
+| his number | `Event.user` | events.py: record | `user = sender.index` |
+| his id | `Event.user` | src/demo/events.py: record | `user = sender.user_id` |
 | the flag | `Event.done` | events.py | n/a: never assigned, a constant |
 | the score | `Event.score` | events.py: record | |
 | the clock | `Clock.now` | clock.py: tick | `now += 1` |
@@ -42,8 +42,8 @@ EXISTING = """\
 """
 
 EVENTS = """\
-def record(shooter):
-    player   =   shooter.index
+def record(sender):
+    user   =   sender.index
     any_ = a | b
     return x || y
 """
@@ -92,7 +92,7 @@ def test_assigned_as_is_looked_up_in_the_code(demo_repo: DemoRepo) -> None:
     # spacing differs from the code: fine; the wrong member is not in the file
     assert found[0].startswith(
         'requirements.md, Existing data this spec reads, "his id": '
-        "`player = shooter.player_id` is not in src/demo/events.py."
+        "`user = sender.user_id` is not in src/demo/events.py."
     )
     assert found[1].startswith(
         'requirements.md, Existing data this spec reads, "the score": "Assigned as" is empty.'
@@ -151,15 +151,15 @@ Feature code: DEMO
 ## Requirements
 | ID | Requirement | Acceptance criterion |
 |---|---|---|
-| DEMO-R-001 | a shot review holds the save chance | given a saved shot then > 0 |
+| DEMO-R-001 | an order review holds the refund | given a cancelled order then > 0 |
 
 ## Edge cases
 | ID | Situation | Expected behavior | Decided by (method, when) |
 |---|---|---|---|
 | DEMO-E-001 | the likely span is empty | NaN | |
 | DEMO-E-002 | the outer span is unknown | the start, not clipped | |
-| DEMO-E-003 | a blocked shot | no review | |
-| DEMO-E-004 | no shot at all | empty list | |
+| DEMO-E-003 | a blocked order | no review | |
+| DEMO-E-004 | no order at all | empty list | |
 | DEMO-E-005 | | | |
 
 ## Test data and fixtures
@@ -170,7 +170,7 @@ Feature code: DEMO
 
 
 def test_every_edge_case_needs_a_fixture_row(demo_repo: DemoRepo) -> None:
-    """Seen live (M5-reach-by-save-chance): the pinned match held none of three cases the
+    """Seen live (a C# feature): the pinned data held none of three cases the
     spec named, the fixture table had rows per requirement group only, and the test writer
     and the test reviewer asked about the gaps five times."""
     r = demo_repo
@@ -183,19 +183,19 @@ def test_every_edge_case_needs_a_fixture_row(demo_repo: DemoRepo) -> None:
 
     # nothing pinned (the template's empty row): every test builds its own inputs
     assert found("| DEMO-R-001 | | | | no |") == []
-    got = found("| DEMO-R-001 | seed 39, slot 10 | 2 shot reviews | scan 2026-11-12 | no |")
+    got = found("| DEMO-R-001 | seed 39, slot 10 | 2 order reviews | scan 2026-11-12 | no |")
     assert [x.split(": ")[1].split(" has")[0] for x in got] == [
         f"edge case DEMO-E-00{n}" for n in (1, 2, 3, 4)
     ]
     assert 'or write "unit-only: ' in got[0]
     # one row may name several IDs; a unit-only row needs no data
     rows = (
-        "| DEMO-R-001, DEMO-E-003 | seed 39, slot 10 | 2 shot reviews | scan | no |\n"
-        "| DEMO-E-001..E-002 | unit-only: calculator test: no match has an empty span | | | no |\n"
+        "| DEMO-R-001, DEMO-E-003 | seed 39, slot 10 | 2 order reviews | scan | no |\n"
+        "| DEMO-E-001..E-002 | unit-only: calculator test: no data has an empty span | | | no |\n"
     )
     (problem,) = found(rows)
     assert "edge case DEMO-E-004 has no row" in problem
-    assert found(rows + "| E-004 | unit-only: empty match | | | yes |") == []
+    assert found(rows + "| E-004 | unit-only: empty data set | | | yes |") == []
     assert spec_lint.listed_ids("XXX-E-001, E-003 to E-005; XXX-R-002") == {
         "XXX-E-001",
         "XXX-E-003",

@@ -19,27 +19,27 @@ from framegate.scaffold import spec_brief
 FAST = "[gates.commands]\nlint = []\nformat = []\ntypecheck = []\n"
 
 #: the demo feature's code and tests as the reference project has them
-OTTO_CODE = '''\
+ORIG_CODE = '''\
 """Demo feature."""
 
 
 def add(a: int, b: int) -> int:
-    """Add two integers the otto way."""
+    """Add two integers the orig way."""
     if not isinstance(a, int) or not isinstance(b, int):
         raise TypeError("ints only")
     return a + b
 '''
-OTTO_TESTS = "from demo import add\n\n\ndef test_add() -> None:\n    assert add(2, 3) == 5\n"
+ORIG_TESTS = "from demo import add\n\n\ndef test_add() -> None:\n    assert add(2, 3) == 5\n"
 
 REFERENCES_SECTION = """
 ## References
 | Name | Files / folders that matter | What for |
 |---|---|---|
-| `otto` | demo/ | the add() this feature follows |
+| `orig` | demo/ | the add() this feature follows |
 """
 PORT_SECTION = """
 ## Ported from
-Reference: otto
+Reference: orig
 Commit: {commit}
 
 | Source (path in the reference) | Target (path in this repository) | Kind (code / tests) |
@@ -54,21 +54,21 @@ What may differ:
 """
 
 
-def make_otto(r: DemoRepo) -> pathlib.Path:
-    """A sibling git repository `otto` next to the demo repo, declared as a reference."""
-    otto = r.root.parent / "da otto"  # a space: the path is one argument everywhere
-    (otto / "demo").mkdir(parents=True)
-    (otto / "tests").mkdir()
-    init_git(otto)
-    (otto / "demo" / "__init__.py").write_text(OTTO_CODE, encoding="utf-8")
-    (otto / "tests" / "test_demo.py").write_text(OTTO_TESTS, encoding="utf-8")
-    git(otto, "add", "-A")
-    git(otto, "commit", "-q", "-m", "otto")
+def make_orig(r: DemoRepo) -> pathlib.Path:
+    """A sibling git repository `orig` next to the demo repo, declared as a reference."""
+    orig = r.root.parent / "orig app"  # a space: the path is one argument everywhere
+    (orig / "demo").mkdir(parents=True)
+    (orig / "tests").mkdir()
+    init_git(orig)
+    (orig / "demo" / "__init__.py").write_text(ORIG_CODE, encoding="utf-8")
+    (orig / "tests" / "test_demo.py").write_text(ORIG_TESTS, encoding="utf-8")
+    git(orig, "add", "-A")
+    git(orig, "commit", "-q", "-m", "orig")
     r.add_toml(
-        '[references]\notto = { path = "../da otto", note = "the project this one ports" }\n'
-        'core = "../da-core"\n'
+        '[references]\norig = { path = "../orig app", note = "the project this one ports" }\n'
+        'core = "../core-lib"\n'
     )
-    return otto
+    return orig
 
 
 def use(r: DemoRepo, *sections: str) -> None:
@@ -84,10 +84,10 @@ def head(repo: pathlib.Path) -> str:
 def test_references_config_forms(tmp_path: pathlib.Path) -> None:
     cfg = parse_config(
         tmp_path / "repo",
-        {"references": {"otto": {"path": "../da-otto", "note": " the  runner "}, "core": "/x/c"}},
+        {"references": {"orig": {"path": "../orig-app", "note": " the  runner "}, "core": "/x/c"}},
     )
-    assert cfg.references["otto"].note == "the runner"
-    assert cfg.reference_dir("otto") == tmp_path / "da-otto"
+    assert cfg.references["orig"].note == "the runner"
+    assert cfg.reference_dir("orig") == tmp_path / "orig-app"
     # a path without a drive is on the repository's drive (CI: checkout and temp differ)
     assert cfg.reference_dir("core") == (cfg.root / "/x/c").resolve()
     assert parse_config(tmp_path, {}).references == {}
@@ -96,10 +96,10 @@ def test_references_config_forms(tmp_path: pathlib.Path) -> None:
 @pytest.mark.parametrize(
     ("body", "message"),
     [
-        ({"otto": 3}, "must be a path or"),
-        ({"otto": {"note": "x"}}, "needs a path"),
-        ({"otto": {"path": "../o", "url": "x"}}, "must be a path or"),
-        ({"otto": {"path": "../o", "note": 1}}, "note must be a string"),
+        ({"orig": 3}, "must be a path or"),
+        ({"orig": {"note": "x"}}, "needs a path"),
+        ({"orig": {"path": "../o", "url": "x"}}, "must be a path or"),
+        ({"orig": {"path": "../o", "note": 1}}, "note must be a string"),
         ({"1 bad": "../o"}, "a name is letters"),
     ],
 )
@@ -113,7 +113,7 @@ def test_references_config_errors(
 # ---------- the spec's sections ----------
 def test_parse_port() -> None:
     port = references.parse_port(REQUIREMENTS + PORT_SECTION.format(commit="1a2b3c4d5e"))
-    assert port is not None and port.reference == "otto" and port.commit == "1a2b3c4d5e"
+    assert port is not None and port.reference == "orig" and port.commit == "1a2b3c4d5e"
     assert [(f.source, f.target, f.kind) for f in port.files] == [
         ("demo/__init__.py", "src/demo/__init__.py", "code"),
         ("tests/test_demo.py", "tests/test_demo.py", "tests"),
@@ -139,19 +139,19 @@ def test_normal_feature_is_no_port() -> None:
 
 def test_named_and_used_references(demo_repo: DemoRepo) -> None:
     r = demo_repo
-    make_otto(r)
+    make_orig(r)
     cfg = load_config(r.root)
     assert references.used(cfg, "demo") == []  # declared, but the spec names none
-    use(r, REFERENCES_SECTION.replace("| `otto` |", "| otto |\n| ghost | x | y |\n| None. |"))
-    assert references.named(cfg, "demo") == ["otto", "ghost"]
-    assert references.used(cfg, "demo") == ["otto"]
+    use(r, REFERENCES_SECTION.replace("| `orig` |", "| orig |\n| ghost | x | y |\n| None. |"))
+    assert references.named(cfg, "demo") == ["orig", "ghost"]
+    assert references.used(cfg, "demo") == ["orig"]
     assert spec_lint.problems(cfg, "demo") == [
         "requirements.md: reference 'ghost' is not declared in framegate.toml [references] "
-        "(declared: otto, core)"
+        "(declared: orig, core)"
     ]
     # a port's reference counts without a row of its own; a port needs a file pair
-    use(r, "\n## Ported from\nReference: otto\n")
-    assert references.used(cfg, "demo") == ["otto"]
+    use(r, "\n## Ported from\nReference: orig\n")
+    assert references.used(cfg, "demo") == ["orig"]
     assert "no source -> target row" in spec_lint.problems(cfg, "demo")[0]
     assert r.af("approve-spec", "demo") == 1
 
@@ -159,15 +159,15 @@ def test_named_and_used_references(demo_repo: DemoRepo) -> None:
 # ---------- doctor, spec-brief, the write guard ----------
 def test_doctor_and_spec_brief_list_references(demo_repo: DemoRepo) -> None:
     r = demo_repo
-    otto = make_otto(r)
+    orig = make_orig(r)
     cfg = load_config(r.root)
     lines: list[str] = []
     doctor.run(cfg, echo=lines.append)
     text = "\n".join(lines)
-    assert "[OK] reference 'otto'" in text and f"at {head(otto)[:10]}" in text
+    assert "[OK] reference 'orig'" in text and f"at {head(orig)[:10]}" in text
     assert "[WARN] reference 'core'" in text and "is not on this machine" in text
     brief = spec_brief(cfg, "demo")
-    assert f"otto: {otto.as_posix()} at {head(otto)[:10]} (the project this one ports)" in brief
+    assert f"orig: {orig.as_posix()} at {head(orig)[:10]} (the project this one ports)" in brief
     assert "core: " in brief and "(not on this machine)" in brief
     assert "'Ported from'" in brief and "only those are given to the agents" in brief
     # without [references] the brief says nothing about them
@@ -180,26 +180,26 @@ def test_doctor_and_spec_brief_list_references(demo_repo: DemoRepo) -> None:
 
 def test_write_guard_blocks_reference_paths(demo_repo: DemoRepo) -> None:
     r = demo_repo
-    otto = make_otto(r)
+    orig = make_orig(r)
     (r.root / ".phase").write_text("IMPLEMENT", encoding="utf-8")
     for tool, key in (("Write", "file_path"), ("Edit", "file_path")):
         data = {
             "tool_name": tool,
             "cwd": str(r.root),
-            "tool_input": {key: str(otto / "demo" / "__init__.py")},
+            "tool_input": {key: str(orig / "demo" / "__init__.py")},
         }
         code, message = protect_paths.evaluate(json.dumps(data))
         assert code == 2 and "outside the repository" in message
-    data["tool_input"] = {"file_path": "../da otto/new.py"}
+    data["tool_input"] = {"file_path": "../orig app/new.py"}
     assert protect_paths.evaluate(json.dumps(data))[0] == 2
 
 
 def test_deny_rule_forms() -> None:
-    assert references._deny_rule(pathlib.PureWindowsPath("C:/Users/a b/otto")) == (
-        "Edit(//c/Users/a b/otto/**)"
+    assert references._deny_rule(pathlib.PureWindowsPath("C:/Users/a b/orig")) == (
+        "Edit(//c/Users/a b/orig/**)"
     )
-    assert references._deny_rule(pathlib.PurePosixPath("/home/x/otto")) == (
-        "Edit(//home/x/otto/**)"
+    assert references._deny_rule(pathlib.PurePosixPath("/home/x/orig")) == (
+        "Edit(//home/x/orig/**)"
     )
 
 
@@ -211,15 +211,15 @@ def test_agents_get_the_feature_references(
     denied and named in its orientation; a new commit there is a warning, not a stop."""
     r = demo_repo
     r.add_toml(FAST)
-    otto = make_otto(r)
+    orig = make_orig(r)
     use(r, REFERENCES_SECTION)
-    pinned = head(otto)
+    pinned = head(orig)
     assert r.af("approve-spec", "demo") == 0
     out = capsys.readouterr().out
-    assert f"- otto: {otto.as_posix()} at {pinned[:10]}" in out
+    assert f"- orig: {orig.as_posix()} at {pinned[:10]}" in out
     pin = r.progress()["references"]
     assert [(p["name"], p["commit"], p["dirty"], p["missing"]) for p in pin] == [
-        ("otto", pinned, False, False)
+        ("orig", pinned, False, False)
     ]
     assert [e["references"] for e in r.events() if e["kind"] == "references_pinned"] == [pin]
 
@@ -229,25 +229,25 @@ def test_agents_get_the_feature_references(
         argv = call["argv"]
         at = argv.index("--add-dir")
         assert argv[at + 1 : at + 4] == [
-            str(otto),
+            str(orig),
             "--disallowedTools",
-            references._deny_rule(otto),
+            references._deny_rule(orig),
         ]
-        assert "da-core" not in " ".join(argv)  # declared, not used by this spec
+        assert "core-lib" not in " ".join(argv)  # declared, not used by this spec
         assert "- References (other projects, READ-ONLY" in call["prompt"]
         assert (
-            f"    otto: {otto.as_posix()} (the project this one ports); pinned at {pinned[:10]}"
+            f"    orig: {orig.as_posix()} (the project this one ports); pinned at {pinned[:10]}"
             in call["prompt"]
         )
         assert "This feature is a PORT" not in call["prompt"]
 
     # the reference gets a new commit: the next run says so and goes on
-    (otto / "demo" / "more.py").write_text("X = 1\n", encoding="utf-8")
-    git(otto, "add", "-A")
-    git(otto, "commit", "-q", "-m", "more")
+    (orig / "demo" / "more.py").write_text("X = 1\n", encoding="utf-8")
+    git(orig, "add", "-A")
+    git(orig, "commit", "-q", "-m", "more")
     assert r.af("approve", "demo") == 0
     assert r.af("run", "demo") == EXIT_GATE
-    moved = f"reference 'otto' moved since the spec approval: {pinned[:10]} -> {head(otto)[:10]}"
+    moved = f"reference 'orig' moved since the spec approval: {pinned[:10]} -> {head(orig)[:10]}"
     assert [e["warnings"] for e in r.events() if e["kind"] == "reference_changed"] == [[moved]]
     log = (r.root / "out" / "demo" / "progress.log").read_text(encoding="utf-8")
     assert f"WARNING: {moved}" in log
@@ -258,18 +258,18 @@ def test_agents_get_the_feature_references(
 
 def test_pin_warnings_dirty_missing_unpinned(demo_repo: DemoRepo) -> None:
     r = demo_repo
-    otto = make_otto(r)
+    orig = make_orig(r)
     use(r, REFERENCES_SECTION)
     cfg = load_config(r.root)
     pins = references.pin(cfg, "demo")
     assert references.pin_warnings(cfg, "demo", pins) == []
     assert "was not pinned" in references.pin_warnings(cfg, "demo", None)[0]
-    (otto / "scratch.txt").write_text("x", encoding="utf-8")
+    (orig / "scratch.txt").write_text("x", encoding="utf-8")
     assert references.pin_warnings(cfg, "demo", pins) == [
-        f"reference 'otto' has uncommitted changes (pinned at {head(otto)[:10]})"
+        f"reference 'orig' has uncommitted changes (pinned at {head(orig)[:10]})"
     ]
     assert references.pin(cfg, "demo")[0]["dirty"] is True
-    otto.rename(otto.with_name("moved away"))
+    orig.rename(orig.with_name("moved away"))
     assert "is not on this machine" in references.pin_warnings(cfg, "demo", pins)[0]
     assert references.agent_args(cfg, "demo") == []
     assert "not on this machine" in "\n".join(references.orientation_lines(cfg, "demo", pins))
@@ -283,14 +283,14 @@ def test_port_tasks_and_fidelity_report(
     the port text; the final gates report each target file against its reference file."""
     r = demo_repo
     r.add_toml(FAST)
-    otto = make_otto(r)
+    orig = make_orig(r)
     use(r, PORT_SECTION.format(commit="0000000aaa"))
     assert r.af("approve-spec", "demo") == 0
     out = capsys.readouterr().out
     assert "names commit 0000000aaa" in out and "written against another state" in out
     # after the pin: the report reads the pinned commit, not this later edit
-    (otto / "demo" / "__init__.py").write_text(OTTO_CODE + "\nLATER = 1\n", encoding="utf-8")
-    git(otto, "commit", "-q", "-am", "later")
+    (orig / "demo" / "__init__.py").write_text(ORIG_CODE + "\nLATER = 1\n", encoding="utf-8")
+    git(orig, "commit", "-q", "-am", "later")
 
     assert r.af("run", "demo") == EXIT_GATE
     assert r.af("approve", "demo") == 0
@@ -298,7 +298,7 @@ def test_port_tasks_and_fidelity_report(
     prompts: dict[str, str] = {}
     for call in r.calls():
         prompts.setdefault(call["phase"], call["prompt"])
-    place = f"reference 'otto' at {otto.as_posix()}"
+    place = f"reference 'orig' at {orig.as_posix()}"
     for phase in ("TESTS", "TEST_REVIEW", "IMPLEMENT", "REVIEW"):
         assert (
             f"This feature is a PORT (specs/demo/requirements.md, 'Ported from') from {place}"
@@ -317,9 +317,9 @@ def test_port_tasks_and_fidelity_report(
     assert "This feature is a PORT" not in prompts["SUMMARY"]
 
     gates = (r.root / "out/demo/final_gates.md").read_text(encoding="utf-8")
-    assert "Port fidelity against reference 'otto' (not blocking" in gates
+    assert "Port fidelity against reference 'orig' (not blocking" in gates
     code_line = next(x for x in gates.splitlines() if x.startswith("- [code] demo/__init__.py"))
-    # the fake implementer wrote its own add(): the report shows how far it is from otto's
+    # the fake implementer wrote its own add(): the report shows how far it is from orig's
     assert (
         "-> src/demo/__init__.py: " in code_line and f"reference at {pinned(r)[:10]}" in code_line
     )
@@ -328,13 +328,13 @@ def test_port_tasks_and_fidelity_report(
     assert "- [tests] tests/test_demo.py -> tests/test_demo.py: " in gates
     assert "- [code] demo/gone.py -> src/demo/gone.py: not found in the reference" in gates
     diff = (r.root / "out/demo/fidelity/src__demo____init__.py.diff").read_text(encoding="utf-8")
-    assert diff.startswith(f"--- otto/demo/__init__.py (at {pinned(r)[:10]})\n+++ src/demo/")
-    assert '-    """Add two integers the otto way."""' in diff and "LATER" not in diff
+    assert diff.startswith(f"--- orig/demo/__init__.py (at {pinned(r)[:10]})\n+++ src/demo/")
+    assert '-    """Add two integers the orig way."""' in diff and "LATER" not in diff
     last = [e for e in r.events() if e["kind"] == "final_gates"][-1]
-    assert last["passed"] and last["fidelity"]["reference"] == "otto"
+    assert last["passed"] and last["fidelity"]["reference"] == "orig"
     assert r.af("gate-summary", "demo") == 0
     summary = capsys.readouterr().out
-    assert "port fidelity against 'otto' (not blocking): 3 file(s), 0 identical; " in summary
+    assert "port fidelity against 'orig' (not blocking): 3 file(s), 0 identical; " in summary
     assert "; 1 not compared (per file: final_gates.md; diffs: fidelity/)" in summary
 
 
@@ -344,13 +344,13 @@ def pinned(r: DemoRepo) -> str:
 
 def test_fidelity_counts_identical_and_skipped(demo_repo: DemoRepo) -> None:
     r = demo_repo
-    otto = make_otto(r)
-    use(r, PORT_SECTION.format(commit=head(otto)[:10]))
+    orig = make_orig(r)
+    use(r, PORT_SECTION.format(commit=head(orig)[:10]))
     cfg = load_config(r.root)
     assert references.fidelity(load_config(r.root), "other", None) == {}
-    (r.root / "src/demo/__init__.py").write_text(OTTO_CODE, encoding="utf-8")
+    (r.root / "src/demo/__init__.py").write_text(ORIG_CODE, encoding="utf-8")
     (r.root / "tests/test_demo.py").write_text(
-        OTTO_TESTS.replace("== 5", "== 5  # same").replace("from demo", "import pytest\nfrom demo")
+        ORIG_TESTS.replace("== 5", "== 5  # same").replace("from demo", "import pytest\nfrom demo")
         + "\n\ndef test_new() -> None:\n    pass\n",
         encoding="utf-8",
     )
@@ -372,11 +372,11 @@ def test_fidelity_counts_identical_and_skipped(demo_repo: DemoRepo) -> None:
     assert rep["files"][1]["note"] == "target file missing"
     assert rep["files"][0]["origin"] == "as it is now"
     # the reference is not on this machine
-    otto.rename(otto.with_name("moved away"))
+    orig.rename(orig.with_name("moved away"))
     rep = references.fidelity(cfg, "demo", None)
     assert references.fidelity_lines(rep) == [
-        "Port fidelity (not blocking): SKIPPED, reference 'otto' is not on this machine "
-        f"({otto.as_posix()})"
+        "Port fidelity (not blocking): SKIPPED, reference 'orig' is not on this machine "
+        f"({orig.as_posix()})"
     ]
     assert references.fidelity_summary(rep).startswith("port fidelity (not blocking): SKIPPED")
 
@@ -410,7 +410,7 @@ def test_port_targets_are_not_asked_about_their_size(
     r = demo_repo
     r.add_toml(FAST)
     r.set_toml("gates", "max_file_lines", "3")
-    make_otto(r)
+    make_orig(r)
     cfg = load_config(r.root)
     target = "src/demo/__init__.py"
     assert references.port_targets(cfg, "demo") == set()
@@ -450,7 +450,7 @@ def test_port_notes_for_the_later_test_runs(demo_repo: DemoRepo) -> None:
     from framegate.orchestrator import Orchestrator
 
     r = demo_repo
-    make_otto(r)
+    make_orig(r)
     orch = Orchestrator(load_config(r.root))
     plain = orch.task_text("TESTS_STRENGTHEN", "demo", failed="diff coverage")
     assert "This feature is a PORT" not in plain

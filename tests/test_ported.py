@@ -1,4 +1,4 @@
-"""What the first real port showed (da-argos `runner-skeleton`, ported from da-otto): tests that
+"""What the first real port showed (a runner ported from a sibling repository): tests that
 are green against the stubs by design, stubs written from the reference, fidelity at every step
 gate, kept quirks, the reference follow-up, an idle plan step, the carried-tests report."""
 
@@ -18,25 +18,25 @@ from framegate.scaffold import package_text
 
 FAST = "[gates.commands]\nlint = []\nformat = []\ntypecheck = []\n"
 
-OTTO_CODE = '''\
-"""Demo feature (OTTO-123, see ADR 7)."""
+ORIG_CODE = '''\
+"""Demo feature (ORIG-123, see ADR 7)."""
 
 
 def add(a: int, b: int) -> int:
-    """Add two integers the otto way."""
+    """Add two integers the orig way."""
     if not isinstance(a, int) or not isinstance(b, int):
         raise TypeError("ints only")
     return a + b
 '''
-OTTO_STUB = '''\
-"""Demo feature (OTTO-123, see ADR 7)."""
+ORIG_STUB = '''\
+"""Demo feature (ORIG-123, see ADR 7)."""
 
 
 def add(a: int, b: int) -> int:
-    """Add two integers the otto way."""
+    """Add two integers the orig way."""
     raise NotImplementedError
 '''
-OTTO_TESTS = """\
+ORIG_TESTS = """\
 from demo import add
 
 
@@ -48,13 +48,13 @@ def test_add_rejects_non_int() -> None:
     assert add
 
 
-class TestOtto:
-    def test_otto_only(self) -> None:
+class TestOrig:
+    def test_orig_only(self) -> None:
         assert add(1, 1) == 2
 """
 PORT = """
 ## Ported from
-Reference: otto
+Reference: orig
 Commit: {commit}
 
 | Source (path in the reference) | Target (path in this repository) | Kind (code / tests) |
@@ -78,18 +78,18 @@ Kept quirks:
 """
 
 
-def make_otto(r: DemoRepo) -> pathlib.Path:
-    otto = r.root.parent / "da-otto"
-    (otto / "demo").mkdir(parents=True)
-    (otto / "tests").mkdir()
-    init_git(otto)
-    (otto / "demo" / "__init__.py").write_text(OTTO_CODE, encoding="utf-8")
-    (otto / "demo" / "data.json").write_text('{"a": 1}\n', encoding="utf-8")
-    (otto / "tests" / "test_demo.py").write_text(OTTO_TESTS, encoding="utf-8")
-    git(otto, "add", "-A")
-    git(otto, "commit", "-q", "-m", "otto")
-    r.add_toml('[references]\notto = "../da-otto"\n')
-    return otto
+def make_orig(r: DemoRepo) -> pathlib.Path:
+    orig = r.root.parent / "orig-app"
+    (orig / "demo").mkdir(parents=True)
+    (orig / "tests").mkdir()
+    init_git(orig)
+    (orig / "demo" / "__init__.py").write_text(ORIG_CODE, encoding="utf-8")
+    (orig / "demo" / "data.json").write_text('{"a": 1}\n', encoding="utf-8")
+    (orig / "tests" / "test_demo.py").write_text(ORIG_TESTS, encoding="utf-8")
+    git(orig, "add", "-A")
+    git(orig, "commit", "-q", "-m", "orig")
+    r.add_toml('[references]\norig = "../orig-app"\n')
+    return orig
 
 
 def use(r: DemoRepo, text: str) -> None:
@@ -289,51 +289,51 @@ def test_port_stubs_command(demo_repo: DemoRepo, capsys: pytest.CaptureFixture[s
     r = demo_repo
     assert r.af("port-stubs", "demo") == 0
     assert "has no filled 'Ported from' section: nothing to do" in capsys.readouterr().out
-    otto = make_otto(r)
-    use(r, PORT.format(commit=head(otto)[:10]))
+    orig = make_orig(r)
+    use(r, PORT.format(commit=head(orig)[:10]))
     assert r.af("port-stubs", "demo") == 0
     out = capsys.readouterr().out
     assert "KEPT: src/demo/__init__.py exists and is not the generated stub (--force" in out
-    assert "WROTE: src/demo/data.json <- otto/demo/data.json" in out and "copied as it is" in out
+    assert "WROTE: src/demo/data.json <- orig/demo/data.json" in out and "copied as it is" in out
     assert "port-stubs: 1 written, 0 unchanged, 1 kept, 0 problem(s); 0 import(s)" in out
     # the reference moves on: the stub is the text at the spec's commit
-    old = head(otto)[:10]
-    (otto / "demo" / "__init__.py").write_text(OTTO_CODE + "\nLATER = 1\n", encoding="utf-8")
-    git(otto, "commit", "-q", "-am", "later")
+    old = head(orig)[:10]
+    (orig / "demo" / "__init__.py").write_text(ORIG_CODE + "\nLATER = 1\n", encoding="utf-8")
+    git(orig, "commit", "-q", "-am", "later")
     assert r.af("port-stubs", "demo", "--force") == 0
     out = capsys.readouterr().out
-    assert f"WROTE: src/demo/__init__.py <- otto/demo/__init__.py (reference at {old}): " in out
+    assert f"WROTE: src/demo/__init__.py <- orig/demo/__init__.py (reference at {old}): " in out
     assert "1 function bodies replaced" in out and "UNCHANGED: src/demo/data.json" in out
-    assert (r.root / "src/demo/__init__.py").read_text(encoding="utf-8") == OTTO_STUB
+    assert (r.root / "src/demo/__init__.py").read_text(encoding="utf-8") == ORIG_STUB
     assert (r.root / "src/demo/data.json").read_bytes() == (
-        otto / "demo" / "data.json"
+        orig / "demo" / "data.json"
     ).read_bytes()
     assert r.af("port-stubs", "demo") == 0
     assert "port-stubs: 0 written, 2 unchanged, 0 kept" in capsys.readouterr().out
     # a stub whose import this repository cannot resolve; a source row that is not there
-    (otto / "demo" / "more.py").write_text("from otto_pkg.x import y\n", encoding="utf-8")
-    git(otto, "add", "-A")
-    git(otto, "commit", "-q", "-m", "more")
+    (orig / "demo" / "more.py").write_text("from orig_pkg.x import y\n", encoding="utf-8")
+    git(orig, "add", "-A")
+    git(orig, "commit", "-q", "-m", "more")
     use(
         r,
-        PORT.format(commit=head(otto)[:10]).replace(
+        PORT.format(commit=head(orig)[:10]).replace(
             "| demo/data.json | src/demo/data.json | code |",
             "| demo/more.py | src/demo/more.py | code |\n| demo/no.py | src/demo/no.py | code |",
         ),
     )
     assert r.af("port-stubs", "demo") == 1
     out = capsys.readouterr().out
-    assert "IMPORT: src/demo/more.py:1: `otto_pkg.x`: not found in this repository" in out
-    assert "PROBLEM: src/demo/no.py <- otto/demo/no.py: not found in the reference" in out
+    assert "IMPORT: src/demo/more.py:1: `orig_pkg.x`: not found in this repository" in out
+    assert "PROBLEM: src/demo/no.py <- orig/demo/no.py: not found in the reference" in out
     assert "Fix each IMPORT line in its stub" in out
     # after the approval the stubs are frozen; a reference that is not here
     (r.root / "src/demo/more.py").unlink()
-    use(r, PORT.format(commit=head(otto)[:10]))
+    use(r, PORT.format(commit=head(orig)[:10]))
     assert r.af("approve-spec", "demo") == 0
     capsys.readouterr()
     assert r.af("port-stubs", "demo") == 1
     assert "PROBLEM: the spec is approved" in capsys.readouterr().out
-    otto.rename(otto.with_name("moved away"))
+    orig.rename(orig.with_name("moved away"))
     assert r.af("port-stubs", "demo", "--force") == 1
     assert "its folder is not on this machine" in capsys.readouterr().out
 
@@ -342,7 +342,7 @@ def test_port_stubs_says_when_the_language_has_none(
     tmp_path: pathlib.Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     cfg = parse_config(
-        tmp_path, {"project": {"language": "dotnet"}, "references": {"otto": "../otto"}}
+        tmp_path, {"project": {"language": "dotnet"}, "references": {"orig": "../orig"}}
     )
     spec = tmp_path / "specs" / "demo"
     spec.mkdir(parents=True)
@@ -351,7 +351,7 @@ def test_port_stubs_says_when_the_language_has_none(
     out = capsys.readouterr().out
     assert out.startswith("NOT SUPPORTED: no stub generator for language 'dotnet'")
     rep = ported.carried(cfg, get_adapter(cfg), "demo", None)
-    assert rep["skipped"] == "reference 'otto' cannot be read on this machine"
+    assert rep["skipped"] == "reference 'orig' cannot be read on this machine"
 
 
 def test_the_conventions_and_the_templates_name_the_port_rules() -> None:
@@ -407,7 +407,7 @@ def test_doctor_names_a_missing_label_line_of_the_template_copy(demo_repo: DemoR
 # ---------- 4. kept quirks, 5. reference follow-up: the spec and the tasks ----------
 def test_kept_quirks_and_the_reference_followup_in_the_tasks(demo_repo: DemoRepo) -> None:
     r = demo_repo
-    make_otto(r)
+    make_orig(r)
     use(r, PORT.format(commit="abcdef1234"))
     port = references.parse_port(REQUIREMENTS + PORT.format(commit="abcdef1234"))
     assert port is not None
@@ -437,7 +437,7 @@ def test_kept_quirks_and_the_reference_followup_in_the_tasks(demo_repo: DemoRepo
         "TEST_REVIEW", "demo", round="1", rounds="2", note=""
     )
     # a feature that only reads a reference is told where a needed change of it is noted
-    use(r, "\n## References\n| Name | Files | What for |\n|---|---|---|\n| otto | demo/ | x |\n")
+    use(r, "\n## References\n| Name | Files | What for |\n|---|---|---|\n| orig | demo/ | x |\n")
     plain = orch.task_text("REVIEW", "demo")
     assert "This feature is a PORT" not in plain
     assert f"add one line to review.md: {line}" in plain
@@ -448,7 +448,7 @@ def test_kept_quirks_and_the_reference_followup_in_the_tasks(demo_repo: DemoRepo
 
 def test_reference_followup_lines_and_lists(demo_repo: DemoRepo) -> None:
     r = demo_repo
-    make_otto(r)
+    make_orig(r)
     use(r, PORT.format(commit="abcdef1234") + "\n## Pipeline follow-up\n- ci/x.yml: add it\n")
     cfg = load_config(r.root)
     ref = followup.REFERENCE
@@ -475,9 +475,9 @@ def test_reference_followup_lines_and_lists(demo_repo: DemoRepo) -> None:
     assert [it.line() for it in followup.items(cfg, "demo")] == ["ci/x.yml: add it (from the spec)"]
     brief = followup.all_brief_lines(cfg, "demo")
     assert brief[0].startswith("Pipeline follow-up (a separate step after this feature;")
-    assert "Reference follow-up (for otto; not part of this feature): 4; nothing to answer" in brief
+    assert "Reference follow-up (for orig; not part of this feature): 4; nothing to answer" in brief
     facts = "\n".join(followup.facts_lines(cfg, "demo"))
-    assert "## Reference follow-up (for otto; not part of this feature): 4" in facts
+    assert "## Reference follow-up (for orig; not part of this feature): 4" in facts
     assert facts.count("Not a gate item") == 2
     assert (
         (out / "reference_followup.md")
@@ -616,17 +616,17 @@ def test_a_spec_id_in_the_green_list_stands_for_its_tagged_tests(demo_repo: Demo
 # ---------- 7. which reference tests were carried over ----------
 def test_carried_tests_report(demo_repo: DemoRepo) -> None:
     r = demo_repo
-    otto = make_otto(r)
+    orig = make_orig(r)
     cfg = load_config(r.root)
     adapter = get_adapter(cfg)
-    assert python_port.test_names(OTTO_TESTS.encode("utf-8")) == [
+    assert python_port.test_names(ORIG_TESTS.encode("utf-8")) == [
         "test_add_returns_sum",
         "test_add_rejects_non_int",
-        "TestOtto::test_otto_only",
+        "TestOrig::test_orig_only",
     ]
     assert ported.carried(cfg, adapter, "demo", None) == {}  # no port
     assert ported.brief_line(cfg, adapter, "demo", None) == ""
-    use(r, PORT.format(commit=head(otto)[:10]))
+    use(r, PORT.format(commit=head(orig)[:10]))
     rep = ported.carried(cfg, adapter, "demo", None)  # no target file yet
     assert ported.carried_counts(rep) == (0, 3)
     (r.root / "tests/test_demo.py").write_text(TESTS, encoding="utf-8")
@@ -636,16 +636,16 @@ def test_carried_tests_report(demo_repo: DemoRepo) -> None:
             "source": "tests/test_demo.py",
             "target": "tests/test_demo.py",
             "total": 3,
-            "missing": ["TestOtto::test_otto_only"],
+            "missing": ["TestOrig::test_orig_only"],
         }
     ]
     lines = ported.carried_lines(rep)
     assert lines[0] == (
-        "2 of 3 test function(s) of reference 'otto' are in the target files (by name)."
+        "2 of 3 test function(s) of reference 'orig' are in the target files (by name)."
     )
     assert lines[1:3] == [
         "- tests/test_demo.py -> tests/test_demo.py: 2 of 3 carried over",
-        "    NOT CARRIED OVER: TestOtto::test_otto_only",
+        "    NOT CARRIED OVER: TestOrig::test_orig_only",
     ]
     assert "'## Reference tests not carried over'" in lines[3]
     assert ported.checks_section(rep).startswith(
@@ -656,7 +656,7 @@ def test_carried_tests_report(demo_repo: DemoRepo) -> None:
         "'Reference tests carried over'"
     )
     # all carried: nothing to look up; a test file the reference does not have
-    (r.root / "tests/test_demo.py").write_text(OTTO_TESTS, encoding="utf-8")
+    (r.root / "tests/test_demo.py").write_text(ORIG_TESTS, encoding="utf-8")
     assert ported.brief_line(cfg, adapter, "demo", None) == "reference tests carried: 3 of 3"
     use(r, PORT.format(commit="abcdef1234").replace("| tests/test_demo.py |", "| tests/no.py |"))
     rep = ported.carried(cfg, adapter, "demo", None)
@@ -672,10 +672,10 @@ def test_a_port_run_end_to_end(demo_repo: DemoRepo, capsys: pytest.CaptureFixtur
     final brief and the spec folder."""
     r = demo_repo
     r.add_toml(FAST)
-    otto = make_otto(r)
-    use(r, PORT.format(commit=head(otto)[:10]))
+    orig = make_orig(r)
+    use(r, PORT.format(commit=head(orig)[:10]))
     assert r.af("port-stubs", "demo", "--force") == 0
-    assert (r.root / "src/demo/__init__.py").read_text(encoding="utf-8") == OTTO_STUB
+    assert (r.root / "src/demo/__init__.py").read_text(encoding="utf-8") == ORIG_STUB
     r.scenario(green_test=True, ref_followup=True, review_finding=True)
     assert r.af("approve-spec", "demo") == 0
     assert r.af("run", "demo") == EXIT_GATE
@@ -685,7 +685,7 @@ def test_a_port_run_end_to_end(demo_repo: DemoRepo, capsys: pytest.CaptureFixtur
     assert "passes by design (listed in the spec's 'Green against stubs'): " in checks
     assert "test_reference_constant — reads the function's name, which the stub has" in checks
     assert "### Reference tests carried over (note, not blocking): 2 of 3" in checks
-    assert "    NOT CARRIED OVER: TestOtto::test_otto_only" in checks
+    assert "    NOT CARRIED OVER: TestOrig::test_orig_only" in checks
     log = (r.root / "out/demo/progress.log").read_text(encoding="utf-8")
     assert "Red against stubs PASS" in log and "; reference tests carried: 2 of 3" in log
 
@@ -714,7 +714,7 @@ def test_a_port_run_end_to_end(demo_repo: DemoRepo, capsys: pytest.CaptureFixtur
         "(reviewer)",
         "tests/test_demo.py: add the bool test (valid here, missing there) (triage)",
     ]
-    head_line = "Reference follow-up (for otto; not part of this feature)"
+    head_line = "Reference follow-up (for orig; not part of this feature)"
     facts = (r.root / "out/demo/final_facts.md").read_text(encoding="utf-8")
     assert f"## {head_line}: 4" in facts and all(f"- {x}" in facts for x in wanted)
     assert "Pipeline follow-up" not in facts
@@ -725,7 +725,7 @@ def test_a_port_run_end_to_end(demo_repo: DemoRepo, capsys: pytest.CaptureFixtur
     brief = capsys.readouterr().out
     assert (f"{head_line}: 4; nothing to answer\n" + "".join(f"  - {x}\n" for x in wanted)) in brief
     assert "  reference tests carried: 2 of 3; not carried: see out/demo/test_checks.md" in brief
-    assert "port fidelity against 'otto' (not blocking): 3 file(s), 1 identical" in brief
+    assert "port fidelity against 'orig' (not blocking): 3 file(s), 1 identical" in brief
 
     assert r.af("finish", "demo", "--no-retro") == 0
     kept = r.root / "specs/demo/reference_followup.md"

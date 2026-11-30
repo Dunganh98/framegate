@@ -1,5 +1,5 @@
 """Questions on their way to a gate: a repeated question is dropped, an answer is found by the
-question as it was asked (the chat rewords it). Both from the M5-moment-scan retro."""
+question as it was asked (the chat rewords it). Both from the retro of a C# feature."""
 
 from __future__ import annotations
 
@@ -15,26 +15,26 @@ from framegate.state import log_event
 FAST = "[gates.commands]\nlint = []\nformat = []\ntypecheck = []\n"
 
 Q1 = (
-    "Q1: MSC-R-001 says job (8, 6, Bot) gives `SetPieceTakes` = 2, but the standard match has "
-    "only ONE record of kind SetPieceTake / FreeKickShot / PenaltyKick; the second set-piece "
-    "record is `SetPieceDefend`, which MSC-R-005 does not count. Options: (a) the number is 1 "
-    "(keep the MSC-R-005 definition); (b) also count `SetPieceDefend`. Recommended default: "
+    "Q1: WHS-R-001 says job (8, 6, Web) gives `BulkPicks` = 2, but the standard batch has "
+    "only ONE record of kind BulkPick / CratePick / PalletPick; the second bulk-pick "
+    "record is `BulkReturn`, which WHS-R-005 does not count. Options: (a) the number is 1 "
+    "(keep the WHS-R-005 definition); (b) also count `BulkReturn`. Recommended default: "
     "(a). The tests currently assert 1."
 )
 Q1_AGAIN = (
-    "Q1 (repeat): MSC-R-001 says (8, 6, Bot) gives `SetPieceTakes` = 2, but the match has only "
-    "ONE record of kind SetPieceTake / FreeKickShot / PenaltyKick (the second set-piece record "
-    "is `SetPieceDefend`, not counted by MSC-R-005). Options: (a) the number is 1, keep the "
-    "R-005 definition; (b) also count `SetPieceDefend`. Recommended: (a). Tests assert 1."
+    "Q1 (repeat): WHS-R-001 says (8, 6, Web) gives `BulkPicks` = 2, but the batch has only "
+    "ONE record of kind BulkPick / CratePick / PalletPick (the second bulk-pick record "
+    "is `BulkReturn`, not counted by WHS-R-005). Options: (a) the number is 1, keep the "
+    "R-005 definition; (b) also count `BulkReturn`. Recommended: (a). Tests assert 1."
 )
 Q2 = (
-    "Q2: MSC-R-006 says `HisGoals` counts Goal events whose `Player` is the user. In the engine "
-    "`MatchEvent.Player` is the agent index, not the player id. Options: (a) compare to the "
-    "user's agent index; (b) compare to the player id. Recommended: (a)."
+    "Q2: WHS-R-006 says `HisPicks` counts Pick events whose `Picker` is the user. In the engine "
+    "`BatchEvent.Picker` is the agent index, not the picker id. Options: (a) compare to the "
+    "user's agent index; (b) compare to the picker id. Recommended: (a)."
 )
 NOTE = (
-    "Q3: MSC-R-005 `FreeKickReviews` / `PenaltyReviews`: no R-001 job has one. Resolved "
-    "without an answer: the job (39, 10, Bot) has both and is added to the R-005 theory."
+    "Q3: WHS-R-005 `CratePickReviews` / `PalletPickReviews`: no R-001 job has one. Resolved "
+    "without an answer: the job (39, 10, Web) has both and is added to the R-005 theory."
 )
 
 
@@ -44,7 +44,7 @@ def test_same_question() -> None:
     assert not same_question(Q2, Q1)
     assert not same_question(NOTE, Q1) and not same_question(NOTE, Q2)
     # the same words about another spec ID: another question
-    assert not same_question(Q1.replace("MSC-R-001", "MSC-R-002").replace("R-005", "R-007"), Q1)
+    assert not same_question(Q1.replace("WHS-R-001", "WHS-R-002").replace("R-005", "R-007"), Q1)
     assert not same_question("", Q1) and not same_question("Yes or no?", "Yes or no, really?")
 
 
@@ -67,7 +67,7 @@ GREEN_OTHER = (
 
 
 def test_a_reworded_question_about_the_same_test_is_the_same() -> None:
-    """Seen live (da-argos): the test writer asked about the same carried-over test in two
+    """Seen live (a port): the test writer asked about the same carried-over test in two
     rounds, in other words (70% of the words shared, under the 80% rule): collected twice."""
     assert same_question(GREEN_REWORDED, GREEN) and same_question(GREEN, GREEN_REWORDED)
     # another question about the same test: its name alone does not make it the same
@@ -180,19 +180,19 @@ def test_a_repeated_question_is_collected_once(demo_repo: DemoRepo) -> None:
     kept = orch.open_questions("demo")
     assert [q[:22] for q in kept] == [
         "[test writer] Q1 (repe",
-        "[test writer] Q2: MSC-",
-        "[test reviewer] Q1: MS",
+        "[test writer] Q2: WHS-",
+        "[test reviewer] Q1: WH",
     ]
     events = [e for e in r.events() if e["kind"] == "questions"]
     assert [e["repeats"] for e in events] == [0, 2, 0]
     assert (
-        events[1]["questions"].startswith("- Q2: MSC-R-006") and "Q1" not in events[1]["questions"]
+        events[1]["questions"].startswith("- Q2: WHS-R-006") and "Q1" not in events[1]["questions"]
     )
     over = [e for e in r.events() if e["kind"] == "question_superseded"]
     assert [(e["who"], e["about"], e["repeats"]) for e in over] == [
         ("test writer", "about test writer: R-001 R-005", 1)
     ]
-    assert over[0]["superseded"].startswith("[test writer] Q1: MSC-")
+    assert over[0]["superseded"].startswith("[test writer] Q1: WHS-")
 
 
 def test_a_question_is_its_asker_and_its_spec_ids() -> None:
@@ -235,11 +235,11 @@ def test_an_answer_is_found_by_the_question_as_asked() -> None:
     """Seen live: the chat reworded the questions in plain words (no spec IDs, other words), so
     two of five answers were not found although they stood at the question's own number."""
     asked = (
-        "[test reviewer] MSC-R-005 (`FreeKickReviews` / `PenaltyReviews`): the spec's fixtures "
-        "may contain no free-kick shot or penalty by the user."
+        "[test reviewer] WHS-R-005 (`CratePickReviews` / `PalletPickReviews`): the spec's fixtures "
+        "may contain no crate or pallet shipment by the user."
     )
     items = [
-        {"n": 1, "q": "The set-piece count for seed 8?", "a": "Default: A.", "asked": Q1},
+        {"n": 1, "q": "The bulk-pick count for seed 8?", "a": "Default: A.", "asked": Q1},
         {
             "n": 2,
             "q": "Whether an always-zero count would pass.",

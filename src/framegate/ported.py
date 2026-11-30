@@ -5,7 +5,7 @@ each `code` row the target file is written as the reference file's text at the c
 names, with the function and method bodies replaced by "not implemented" (the language
 adapter's `reference_stub`; python only). Everything else is the reference's, byte for byte, so
 the implementer starts from the reference's wording and a file it leaves alone is identical.
-Seen live (da-argos, a runner ported from da-otto): hand-written stubs in this repository's
+Seen live (a runner ported from a sibling repository): hand-written stubs in this repository's
 style were kept, three structure findings at the review, one more implementer run and gate.
 A code row that is no source file of the language (a data or config file) is copied as it is.
 The stub's imports are the reference's: the ones that will not resolve here are listed (the

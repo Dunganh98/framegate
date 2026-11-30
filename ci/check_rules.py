@@ -3,6 +3,7 @@
     python ci/check_rules.py ci/allowlist.txt <roots>            check (CI)
     python ci/check_rules.py ci/allowlist.txt <roots> --update   rewrite the list from today's state
     python ci/check_rules.py --rules                             print the rules
+    python ci/check_rules.py --forbid WORDS                      tracked files naming a word
 
 One list line per rule and file: ``file-size pkg/module.py 411``.
 A file without a line has limit 0. A count below its line fails until the line is lowered.
@@ -11,6 +12,7 @@ A file without a line has limit 0. A count below its line fails until the line i
 import ast
 import io
 import re
+import subprocess
 import sys
 import tokenize
 from collections import Counter
@@ -111,7 +113,26 @@ def main(allowlist, roots, update=False):
     return 1 if worse or stale else 0
 
 
+def forbidden(words_file):
+    lines = [w.strip() for w in Path(words_file).read_text(encoding="utf-8").splitlines()]
+    words = {w: re.compile(rf"\b{re.escape(w)}\b", re.I) for w in lines if w}
+    tracked = subprocess.run(["git", "ls-files", "-z"], capture_output=True, check=True).stdout
+    hits = []
+    for name in filter(None, tracked.decode("utf-8").split("\0")):
+        try:
+            text = Path(name).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        for n, line in enumerate(text.splitlines(), 1):
+            hits += [f"forbid {name}:{n}: {w}" for w, rx in words.items() if rx.search(line)]
+    print("\n".join(hits) or "check_rules: no forbidden word")
+    return 1 if hits else 0
+
+
 def cli(argv):
+    if "--forbid" in argv:
+        at = argv.index("--forbid") + 1
+        return forbidden(argv[at]) if at < len(argv) else cli([])
     if "--rules" in argv:
         print("\n".join(f"{rule}: {text}" for rule, text in RULES.items()))
         return 0

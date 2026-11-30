@@ -273,5 +273,5 @@ language = "{language}"            # "python" | "dotnet" | "generic" (any langua
 #                                  # "References"; a port also "Ported from"); approve-spec
 #                                  # pins their commit, a run warns when it moved. A missing
 #                                  # folder is a doctor WARN (paths differ per machine)
-# otto = { path = "../da-otto", note = "the runner this repository ports" }
-# core = "../da-core"
+# legacy = { path = "../legacy-app", note = "the app this repository ports" }
+# shared = "../shared-lib"

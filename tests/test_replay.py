@@ -24,8 +24,8 @@ EXAMPLE = """\
 # Candidates
 
 ## lock-free-at-once
-- repo: ../da-otto
-- commit: fd83df7
+- repo: ../service-a
+- commit: 1a2b3c4
 - kind: bugfix
 - tests: tests/test_controller.py, tests/conftest.py
 - install: uv pip install --python {py} -r requirements.txt
@@ -47,9 +47,9 @@ A released lock must be free at once.
   also for a released lock.
 - F2 [other holders]: A lock another run holds is never released.
 
-## contract-key
-- repo: https://example.org/da-core.git
-- commit: a0b0d3eed2a62c66a44dbabe5d1d006f4422be1b
+## row-key
+- repo: https://example.org/shared-lib.git
+- commit: 0123456789abcdef0123456789abcdef01234567
 - kind: feature
 """
 
@@ -59,8 +59,8 @@ def test_candidates_file_is_parsed() -> None:
 
     assert (first.name, first.repo, first.commit, first.kind) == (
         "lock-free-at-once",
-        "../da-otto",
-        "fd83df7",
+        "../service-a",
+        "1a2b3c4",
         "bugfix",
     )
     assert first.tests == ["tests/test_controller.py", "tests/conftest.py"]
@@ -71,7 +71,7 @@ def test_candidates_file_is_parsed() -> None:
         "- F1 [lease time, expiry]: The lease time stays 60 s, also for a released lock.",
         "- F2 [other holders]: A lock another run holds is never released.",
     ]
-    assert (second.name, second.task, second.facts, second.probes) == ("contract-key", "", [], [])
+    assert (second.name, second.task, second.facts, second.probes) == ("row-key", "", [], [])
     assert second.extra == []
 
 
@@ -998,7 +998,7 @@ def test_the_guard_keeps_every_call_inside_the_run(tmp_path: pathlib.Path) -> No
 
 # ---------- the usage limit ----------
 def test_a_driver_that_died_on_the_usage_limit_is_detected(tmp_path: pathlib.Path) -> None:
-    now = datetime.datetime(2026, 11, 24, 12, 0, tzinfo=datetime.timezone.utc)
+    now = datetime.datetime(2026, 11, 24, 12, 0, tzinfo=datetime.UTC)
     assert limits.detect(tmp_path, now) is None  # no driver output at all
     write_json(tmp_path / "driver.json", {"is_error": False, "result": "the usage limit hit"})
     assert limits.detect(tmp_path, now) is None

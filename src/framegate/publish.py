@@ -30,8 +30,8 @@ import pathlib
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
+import tomllib
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -48,11 +48,6 @@ from framegate.config import (
     parse_config,
 )
 from framegate.state import DIRTY_CHOICES, GitError, commit_paths, dirty_lines, feature_finished
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:  # pragma: no cover - exercised only on 3.10
-    import tomli as tomllib
 
 Echo = Callable[[str], None]
 

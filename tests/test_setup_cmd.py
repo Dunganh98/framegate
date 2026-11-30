@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 import pathlib
-import sys
+import tomllib
 from typing import Any
 
 import pytest
@@ -13,11 +13,6 @@ import pytest
 from conftest import git, init_git
 from framegate import cli, doctor, scaffold, setup_cmd, survey
 from framegate.config import load_config
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:  # pragma: no cover
-    import tomli as tomllib
 
 PYPROJECT = """\
 [project]
@@ -154,7 +149,7 @@ def test_corrections_by_row_number_or_name() -> None:
         ["checks", "rules", ["make rules", "make more"]]
     ]
     assert fix(plan, "mutation", "off") == [["gates", "mutation_tool", "none"]]
-    assert fix(plan, "12", "otto=../otto") == [["references", "otto", "../otto"]]
+    assert fix(plan, "12", "legacy=../legacy-app") == [["references", "legacy", "../legacy-app"]]
     assert fix(plan, "machine_files", "local.json") == [["git", "machine_files", ["local.json"]]]
     for key, value in (("9", "maybe"), ("99", "x"), ("mutation", "later")):
         with pytest.raises(setup_cmd.SetupError):
@@ -297,14 +292,14 @@ def test_a_failed_install_restores_the_environment_and_lists_the_tests(
     monkeypatch.setattr(env_install, "run_command", fake)
     monkeypatch.setattr(suite_run, "whole_suite", lambda a, skip_known_red=True: run)
     said: list[str] = []
-    listed = env_install.install(Adapter(), ".[cae]", said.append)  # type: ignore[arg-type]
-    why = "installing .[cae] failed on this machine (ERROR: path too long)"
+    listed = env_install.install(Adapter(), ".[ml]", said.append)  # type: ignore[arg-type]
+    why = "installing .[ml] failed on this machine (ERROR: path too long)"
     assert listed == {
         "tests/test_cae.py": f"needs tensorflow: {why}",
         "tests/test_mix.py::TestA::test_net": f"needs tensorflow: {why}",
     }
-    assert Adapter.ran == [["install", ".[cae]"], ["restore", "numpy==1.26.0"]]
+    assert Adapter.ran == [["install", ".[ml]"], ["restore", "numpy==1.26.0"]]
     assert said == [
-        "Install of .[cae] failed (ERROR: path too long); the environment is restored; "
+        "Install of .[ml] failed (ERROR: path too long); the environment is restored; "
         "2 test entry(ies) that lack a module are listed as unrunnable."
     ]

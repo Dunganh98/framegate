@@ -199,7 +199,7 @@ attribute lists, test methods, helper-method bodies; no build, no Roslyn).
 | Review tests | `paths` -> the test classes declared in the `.cs` files there (static scan) -> `FullyQualifiedName~Ns.Class.` filter, ANDed with `base_filter`. `[paths] review_tests` must be inside a test project folder (e.g. `tests/App.Tests/Review`), otherwise the files are not compiled |
 | Red stubs | Default `red_stub_run`; `stub_failure_problem`: a failed case counts only if its message/stack contains `NotImplementedException` (`Assert.Throws<X>` against a stub reports it as the actual exception). A compile error gives no report -> the TESTS gate fails with the `BUILD FAILED` lines |
 | `collect_req_tags` | Scan of `[paths] tests/**/*.cs` (skipping `bin/`, `obj/`, `TestResults/`): methods with `[Fact]`/`[Theory]` (also `*Fact`/`*Theory` such as `SkippableFact`, and FsCheck `[Property]`) and their `Trait("Req", ...)` attributes plus those of the enclosing classes. Location `file::Class.Method` |
-| `test_smells` | `NO ASSERTION` (no `Assert*`, `.Should*(`, `Throws`, `Verify*(`, `Fail(` in the body, following called helper methods declared in the test sources up to 3 levels), `SKIPPED (Skip =)` on the test attribute, `EARLY RETURN` (body starts with `return;`), `TRIVIAL ASSERTION` (`Assert.True(true)` / `Assert.False(false)`), `INLINE SKIP` (`Assert.Skip*(`, `Skip.If*(`). Checked against FCSim: 887 tests, 0 findings |
+| `test_smells` | `NO ASSERTION` (no `Assert*`, `.Should*(`, `Throws`, `Verify*(`, `Fail(` in the body, following called helper methods declared in the test sources up to 3 levels), `SKIPPED (Skip =)` on the test attribute, `EARLY RETURN` (body starts with `return;`), `TRIVIAL ASSERTION` (`Assert.True(true)` / `Assert.False(false)`), `INLINE SKIP` (`Assert.Skip*(`, `Skip.If*(`). Checked against a .NET solution with 887 xUnit tests: 0 findings |
 | lint | `dotnet format style <target> --verify-no-changes --include {changed}` |
 | format | `dotnet format whitespace <target> --verify-no-changes --include {changed}` |
 | typecheck | `dotnet build <target> -c <configuration> --no-incremental`; FAIL on build errors, and with `warnings = "changed"` (default) on warnings located in changed `.cs` files; `"any"` fails on every warning, `"ignore"` drops `--no-incremental` and ignores warnings |
@@ -237,36 +237,38 @@ warnings for code an earlier step already built.
 | `mutation_level` | `""` (Stryker's default, Standard) | Stryker `--mutation-level`: `Basic` / `Standard` / `Advanced` / `Complete`. `Basic` is faster on a big project but creates fewer mutants in the changed files too (a weaker gate); see the Stryker timing below |
 | `coverage_files` | `"changed"` | `"changed"` or `"all"`. With `"changed"` the coverage run records only the source files changed since the tests were approved (coverlet `ExcludeByFile` globs for the others, passed as a run setting). Diff coverage reads nothing else. Measured on a simulation project: 54 s instead of 624-732 s, the same result (98%, 222/225 lines). Everything is recorded when nothing changed, the diff cannot be read, or the glob list is too long for a command line. |
 
-### Notes for a first project (checked against FCSim, read-only)
+### Notes for a first project (checked read-only against a .NET solution)
 
-- Detection, solution (`FCSim.slnx`) and test project (`tests/FCSim.Tests`) are found
+- The solution: one core library, one xUnit test project, a console runner and a Unity
+  front end. Detection, solution (`App.slnx`) and test project (`tests/App.Tests`) are found
   automatically; coverlet.collector is referenced; no JunitXml logger -> TRX.
-- Suggested config: `[paths] review_tests = "tests/FCSim.Tests/Review"`,
+- Suggested config: `[paths] review_tests = "tests/App.Tests/Review"`,
   `[dotnet] base_filter = "Category!=Slow&Category!=Gate"`,
-  `test_projects = ["tests/FCSim.Tests/FCSim.Tests.csproj"]` (avoids building the Runner for
+  `test_projects = ["tests/App.Tests/App.Tests.csproj"]` (avoids building the Runner for
   every test run; the typecheck still builds the solution), and `final_filter = "Category!=Gate"`
   if the gate tests are too slow for every feature.
-- Builds run `CopyToUnity`: `dotnet build` copies the core DLL and content into `unity/Assets`
-  (gitignored), which makes an open Unity editor reimport. The typecheck uses `--no-incremental`.
+- A build step that copies the core DLL and content into a Unity project (`unity/Assets`,
+  gitignored) makes an open Unity editor reimport on every `dotnet build`. The typecheck uses
+  `--no-incremental`.
 - framegate writes to `[paths] out` (default `out/`, gitignored): `out/<f>/`, `out/.dotnet/`,
-  `out/coverage/`, `out/runs/`. FCSim's runner also writes to `out/`; set `[paths] out` to e.g.
-  `"out/framegate"` to keep them apart.
+  `out/coverage/`, `out/runs/`. Where the project's own tools also write to `out/`, set
+  `[paths] out` to e.g. `"out/framegate"` to keep them apart.
 - `dotnet` must be on the agents' PATH: the task prompts and allowed tools use plain `dotnet`.
 
-### Measured on FCSim (live smoke run 2026-11-09, 1,328 dev-loop tests)
+### Measured on that solution (live smoke run 2026-11-09, 1,328 dev-loop tests)
 
 | Run | Time |
 |---|---|
 | Step gate (lint, format, typecheck `--no-incremental`, frame diff, step tests) | 12 s standalone, 24 s in the run |
-| of which: `dotnet build FCSim.slnx -c Release --no-incremental` (warm build server) / filtered `dotnet test` | 6.2 s / 3.6 s |
+| of which: `dotnet build App.slnx -c Release --no-incremental` (warm build server) / filtered `dotnet test` | 6.2 s / 3.6 s |
 | Final suite with coverlet, `final_filter = ""` (every test incl. Slow + Gate) | > 30 min, stopped (plain suite: ~4-5 min) |
 | Final suite with coverlet, dev-loop filter | > 20 min, stopped (plain: ~1 min) |
 | Final gates with coverage + Stryker restricted to the feature's `Req` tests | 142 s (Stryker 104 s, 6/6 mutants killed) |
 | Stryker with the dev-loop filter as `test-case-filter` | initial test run 9.3 min, coverage capture failed, stopped at 12 min |
 
-Stryker creates mutants for the whole project (40,273 in FCSim.Core); `--mutate` leaves 6 to test
+Stryker creates mutants for the whole project (40,273 in the core library); `--mutate` leaves 6 to test
 ("Removed by mutate filter"), so the cost is the test runs, not the mutant count. Coverage and
-mutation over the full FCSim suite are not practical per feature, hence the default feature
+mutation over the full suite are not practical per feature, hence the default feature
 scope (`[gates] coverage_scope` / `mutation_scope = "feature"`): coverage and Stryker use only the
 feature's `Req` tests + review classes, the regression run is the plain suite (~1 min dev-loop
 filter, ~4-5 min every test).
@@ -280,10 +282,10 @@ tests) 506 s** (~6 min of it before the first mutant test run: Stryker's own sol
 Stryker build dominate. Options: `final_filter` = the dev-loop filter (regression ~1 min, Slow +
 Gate left to CI), Stryker on a warm build. Step gates: 34 s each.
 
-### Stryker timing on FCSim (2026-11-10, Stryker.NET 5.0.0, no claude runs)
+### Stryker timing on that solution (2026-11-10, Stryker.NET 5.0.0, no claude runs)
 
-Throwaway worktree of FCSim `feat/agentflow-setup` + one 3-branch `Clamp` function in
-FCSim.Core and 3 `Req`-tagged tests; warm Release build; the adapter's mutation check (feature
+Throwaway worktree of the solution + one 3-branch `Clamp` function in
+the core library and 3 `Req`-tagged tests; warm Release build; the adapter's mutation check (feature
 scope, `test-case-filter` = `(Req=PRB-R-001)&(Category!=Slow&Category!=Gate)`).
 
 | Run | Seconds | Mutants tested / score |
@@ -295,8 +297,8 @@ scope, `test-case-filter` = `(Req=PRB-R-001)&(Category!=Slow&Category!=Gate)`).
 | `-c 12` (concurrency, default 6) | 106 | 6 |
 | `--mutation-level Basic` (CLI / adapter with `[dotnet] mutation_level = "Basic"`) | 65 / 66 | 4, 50% |
 
-Where the 99 s go (debug log): analysis 4 s, `dotnet build FCSim.slnx` 11 s (warm), initial test
-run 1 s, mutant creation 13 s, **compiling the mutated FCSim.Core 67 s** (12 rounds: mutants in
+Where the 99 s go (debug log): analysis 4 s, `dotnet build App.slnx` 11 s (warm), initial test
+run 1 s, mutant creation 13 s, **compiling the mutated core library 67 s** (12 rounds: mutants in
 other files cause compile errors, Stryker rolls them back and recompiles), 6 mutant test runs
 5 s. Stryker 5.0 creates mutants for the whole project (40,273) and applies `--mutate` only
 afterwards ("37,569 removed by mutate filter"), so the compile rounds are a fixed cost per run

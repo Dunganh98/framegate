@@ -236,26 +236,26 @@ def test_parse_result_stream_counts_api_turns() -> None:
 
 
 def test_rephrased_answers_match_on_spec_ids_and_words() -> None:
-    """Seen live (M5-freekick-review): the final gate's `Q:` lines reworded all four test-writer
+    """Seen live (a C# feature): the final gate's `Q:` lines reworded all four test-writer
     questions, so none matched on the first words and the retro said "not answered"."""
     asked = (
-        "- FKR-R-010: `OtherChance` = goal chance of the other strike type at his own timing. "
-        "The test assumes the curl factor (SdY x 1.15) with the same wall, keeper and Timing "
-        "(design.md: `FreeKickSituationFor(h, aimY, ErrorScale(Timing), !curl)`). Confirm.\n"
-        "- FKR-R-008 / FKR-R-012: the tests pass the review's `AimZ` to the span functions. "
+        "- ORD-R-010: `OtherRate` = fill rate of the other order type at his own timing. "
+        "The test assumes the rush factor (SdY x 1.15) with the same queue, clerk and Timing "
+        "(design.md: `OrderSituationFor(h, aimY, ErrorScale(Timing), !rush)`). Confirm.\n"
+        "- ORD-R-008 / ORD-R-012: the tests pass the review's `AimZ` to the span functions. "
         "Confirm that the span functions clamp their own aimZ the same way.\n"
-        "- FKR-E-009 (penalty): an empty dived span needs a synthetic keeper with "
-        "`KeeperGk = -0.2`; confirm that a synthetic out-of-range `KeeperGk` is acceptable.\n"
+        "- ORD-E-009 (express): an empty waited span needs a synthetic clerk with "
+        "`ClerkSkill = -0.2`; confirm that a synthetic out-of-range `ClerkSkill` is acceptable.\n"
     )
     answers = (
-        "1. Q: step 1 - calculators: two frozen tests contradict FKR-R-005.\n   A: Fix the tests.\n"
-        "2. Q: [test writer] FKR-R-010: `OtherChance` SdY via the curl factor with the same wall, "
-        "keeper and Timing (`FreeKickSituationFor(h, aimY, ErrorScale(Timing), !curl)`). "
+        "1. Q: step 1 - calculators: two frozen tests contradict ORD-R-005.\n   A: Fix the tests.\n"
+        "2. Q: [test writer] ORD-R-010: `OtherRate` SdY via the rush factor with the same queue, "
+        "clerk and Timing (`OrderSituationFor(h, aimY, ErrorScale(Timing), !rush)`). "
         "Confirm.\n   A: Confirmed.\n"
-        "3. Q: [test writer] FKR-R-008 / FKR-R-012: confirm that the span functions clamp their "
+        "3. Q: [test writer] ORD-R-008 / ORD-R-012: confirm that the span functions clamp their "
         "own aimZ with `ClampAimZ`.\n   A: Yes, they clamp.\n"
-        "4. Q: [test writer] FKR-E-009 (penalty): a synthetic keeper with `KeeperGk = -0.2` for "
-        "an empty dived span. Acceptable?\n   A: Yes, fine.\n"
+        "4. Q: [test writer] ORD-E-009 (express): a synthetic clerk with `ClerkSkill = -0.2` for "
+        "an empty waited span. Acceptable?\n   A: Yes, fine.\n"
     )
     items = parse_answer_items(answers)
     events = [
@@ -268,10 +268,10 @@ def test_rephrased_answers_match_on_spec_ids_and_words() -> None:
     assert "not answered" not in text and "Fix the tests" not in text
     # two items equally close: no guess
     twins = [
-        {"n": 1, "q": "FKR-R-010 curl factor?", "a": "x"},
-        {"n": 2, "q": "FKR-R-010 curl factor?", "a": "y"},
+        {"n": 1, "q": "ORD-R-010 rush factor?", "a": "x"},
+        {"n": 2, "q": "ORD-R-010 rush factor?", "a": "y"},
     ]
-    assert match_answer("FKR-R-010: the curl factor, confirm?", twins) is None
+    assert match_answer("ORD-R-010: the rush factor, confirm?", twins) is None
 
 
 def test_answers_looked_up_in_every_round_and_the_archive() -> None:
@@ -316,9 +316,9 @@ def test_answers_looked_up_in_every_round_and_the_archive() -> None:
 
 
 def test_structure_findings_are_items_with_the_cost_of_their_fix() -> None:
-    """Live (FCSim, a refactor): the reviewer found a method over the spec's limit; the fix took
+    """Live (a refactor): the reviewer found a method over the spec's limit; the fix took
     a quarter of the run, and the retro did not see it."""
-    long = "src/a.cs: `Kick` is 73 lines, the target is 70. -> Move the landing block out."
+    long = "src/a.cs: `Plan` is 73 lines, the target is 70. -> Move the closing block out."
     events = [
         {"kind": "structure_findings", "findings": [long, "src/b.cs: no doc comment."]},
         {"kind": "agent_run", "step": "structure fixes", "seconds": 405, "cost": 0.17},
@@ -332,7 +332,7 @@ def test_structure_findings_are_items_with_the_cost_of_their_fix() -> None:
     assert ri.ids == ["S1", "S2", "F1"] and ri.counts["S"] == 2  # the failed gate: F1
     assert "review findings 0; structure findings 2; final gate failures 0" in ri.text
     assert (
-        "### S1 \u2014 src/a.cs: `Kick` is 73 lines, the target is 70. -> Move the landing bl..."
+        "### S1 \u2014 src/a.cs: `Plan` is 73 lines, the target is 70. -> Move the closing bl..."
         in (ri.text)
     )
     fix = (
