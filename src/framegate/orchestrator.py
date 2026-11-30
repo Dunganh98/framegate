@@ -327,7 +327,7 @@ TEXT_CHECK_TASK = (
     '"None." when none contradicts.'
 )
 #: roles that get templates/coding_guidelines.md appended (role_text)
-GUIDELINE_ROLES = ("implement", "tests", "review")
+GUIDELINE_ROLES = ("implement", "review")
 #: failed final checks one automatic repair may fix before the human sees them (by the start
 #: of the check's name): the implementer owns the first group, the test writer the second
 FINAL_SRC_CHECKS = (

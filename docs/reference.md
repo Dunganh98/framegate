@@ -346,14 +346,15 @@ Why: an approved fix nobody could apply would repeat the same failed attempts at
 
 ## 5. Less code
 
-`templates/coding_guidelines.md`, `roles/review.md`. No pass of its own. The implementer and the
-test writer get the coding guidelines, which start with a ladder: before writing code take the
+`templates/coding_guidelines.md`, `roles/review.md`. No pass of its own. The implementer's
+coding guidelines start with a ladder: before writing code take the
 first that does the job: no code, code the code base already has, the standard library, an
 installed dependency, one clear line, the least code. The reviewer checks the lines the task added
 against it and writes structure findings of three kinds (delete, reuse, merge) with the lines each
 saves; the implementer applies them with every test green, as every structure finding.
 Why: a pass that shrinks finished code changed nothing in six measured runs. Less code has to be
-written in the first place, and the review that already runs can say where it was not. An
+written in the first place, and the review that already runs can say where it was not. Tests are
+left out: a test writer told to write less would drop cases. An
 `[simplify]` section in an older `framegate.toml` is read and has no effect.
 
 ## 6. Review
