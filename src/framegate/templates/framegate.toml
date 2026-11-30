@@ -172,12 +172,6 @@ language = "{language}"            # "python" | "dotnet" | "generic" (any langua
 # rules_text = "python ci/check_rules.py --rules"   # prints the rules: the implementer's
 #                                  # task gets them (with the linter's rule selection)
 
-# [simplify]                       # after the last plan step, before the review: one agent run
-#                                  # makes the task's diff smaller, behaviour unchanged; its own
-#                                  # commit, dropped when a check fails after it
-# enabled = true
-# min_lines = 10                   # no pass when the task added fewer source lines
-
 [docs]
 # code_map = "docs/code-map.md"    # living code map: per module its purpose, key classes, how
 #                                  # they work together, where to look for X (/framegate:setup

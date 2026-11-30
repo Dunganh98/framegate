@@ -58,3 +58,4 @@ Standing decisions of the user, one line each. The merged principles: docs/plan.
 54. A spec-phase stub is a signature that raises not-implemented: no docstring, no spec ID; the link from ID to symbol lives in the design and the test tags (2026-11-25). Extends 48.
 55. framegate's own code is under the same ratchet as the projects (`ci/check_rules.py`); a release goes through `tools/release.py` (2026-11-25). Extends 51.
 56. The final gate stays a person's by default; once a project's track record is met the final brief offers `framegate auto on`, and the owner decides (2026-11-30). Extends 46.
+57. Less code is written, not removed afterwards: the implementer and the test writer follow the ladder in the coding guidelines, the reviewer checks it; no separate simplify pass. Built before the decision graph (2026-11-30). Changes the order in 52.

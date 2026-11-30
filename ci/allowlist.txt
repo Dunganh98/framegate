@@ -123,7 +123,6 @@ docstring src/framegate/rules.py 10
 docstring src/framegate/scaffold.py 4
 docstring src/framegate/setup_checks.py 3
 docstring src/framegate/setup_cmd.py 10
-docstring src/framegate/simplify.py 6
 docstring src/framegate/specs.py 6
 docstring src/framegate/state.py 17
 docstring src/framegate/stats.py 4
@@ -203,7 +202,6 @@ docstring tests/test_scope.py 2
 docstring tests/test_scope_coverage.py 1
 docstring tests/test_setup_cmd.py 2
 docstring tests/test_setup_tree.py 1
-docstring tests/test_simplify.py 1
 docstring tests/test_spec_lint.py 4
 docstring tests/test_spec_setup.py 9
 docstring tests/test_src_roots.py 2
@@ -219,7 +217,7 @@ docstring tests/test_target_repos.py 4
 docstring tests/test_unreached.py 1
 docstring tests/test_usage_limit.py 3
 docstring tests/test_uses.py 1
-file-size src/framegate/adapters/base.py 1186
+file-size src/framegate/adapters/base.py 1185
 file-size src/framegate/adapters/csharp.py 585
 file-size src/framegate/adapters/dotnet.py 1657
 file-size src/framegate/adapters/generic.py 424
@@ -228,13 +226,13 @@ file-size src/framegate/adapters/python.py 1487
 file-size src/framegate/chat.py 699
 file-size src/framegate/checks/spec_lint.py 523
 file-size src/framegate/cli.py 611
-file-size src/framegate/config.py 1197
+file-size src/framegate/config.py 1182
 file-size src/framegate/description.py 506
 file-size src/framegate/doc_proposals.py 490
 file-size src/framegate/doctor.py 570
 file-size src/framegate/followup.py 598
 file-size src/framegate/gates.py 1197
-file-size src/framegate/orchestrator.py 6337
+file-size src/framegate/orchestrator.py 6322
 file-size src/framegate/pipeline.py 593
 file-size src/framegate/preflight.py 518
 file-size src/framegate/probe.py 624
@@ -245,8 +243,8 @@ file-size src/framegate/replay/sandbox.py 512
 file-size src/framegate/replay/score.py 549
 file-size src/framegate/retro.py 654
 file-size src/framegate/setup_cmd.py 677
-file-size src/framegate/stats.py 439
-file-size tests/fake_claude.py 734
+file-size src/framegate/stats.py 432
+file-size tests/fake_claude.py 719
 file-size tests/test_chat.py 525
 file-size tests/test_checks.py 987
 file-size tests/test_doc_proposals.py 578

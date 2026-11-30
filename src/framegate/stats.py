@@ -19,7 +19,7 @@ from framegate.state import read_events
 
 #: the phases in run order (others, e.g. TEST_REVIEW or TRIAGE, are listed after them by cost)
 PHASE_ORDER = (
-    "SPEC_UPDATE TESTS TEST_REVIEW IMPLEMENT SIMPLIFY REVIEW TRIAGE SUMMARY DOC_CHECK DOCS RETRO"
+    "SPEC_UPDATE TESTS TEST_REVIEW IMPLEMENT REVIEW TRIAGE SUMMARY DOC_CHECK DOCS RETRO"
 ).split()
 
 
@@ -68,8 +68,6 @@ class FeatureStats:
     reviews_skipped: int = 0
     #: the escaped defects logged against the task (defects.py), one line each
     defects: list[str] = field(default_factory=list)
-    #: the simplify pass, in words (source lines before and after, or why it was dropped)
-    simplify: str = ""
     #: the tool calls per phase and the spec IDs whose tests failed gates, in words
     quality: list[str] = field(default_factory=list)
 
@@ -132,7 +130,6 @@ class FeatureStats:
             "auto_approved": self.auto_approved,
             "reviews_skipped": self.reviews_skipped,
             "escaped_defects": len(self.defects),
-            "simplify": self.simplify,
         }
 
 
@@ -216,8 +213,6 @@ def feature_stats(feature: str, events: list[dict[str, Any]]) -> FeatureStats:
             st.auto_approved = st.auto_approved or bool(e.get("auto"))
         elif kind == "review_skipped":
             st.reviews_skipped += 1
-        elif kind == "simplify":
-            st.simplify = str(e.get("text") or e.get("status") or "")
         elif kind == "waiting":
             waiting = ts
         elif kind == "retro_coverage":
@@ -395,8 +390,6 @@ def detail(st: FeatureStats) -> list[str]:
             f"Rounds with every step parked (review, final checks and summary skipped): "
             f"{st.reviews_skipped}"
         )
-    if st.simplify:
-        lines.append(f"Simplify pass: {st.simplify}")
     lines += [*st.quality, f"Escaped defects: {len(st.defects)}"]
     lines += [f"  {x}" for x in st.defects]
     return lines

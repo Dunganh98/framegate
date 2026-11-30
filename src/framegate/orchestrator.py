@@ -53,7 +53,6 @@ from framegate import (
     references,
     risk,
     rules,
-    simplify,
     task_base,
     tool_calls,
     unrunnable,
@@ -246,7 +245,6 @@ BRIEF_PHASES = {
     "FIX_FINAL",
     "TESTS_STRENGTHEN",
     "STRUCTURE",
-    "SIMPLIFY",
     "DIAGNOSIS",
     "REVIEW",
     "TRIAGE",
@@ -261,7 +259,7 @@ TASK_PHASE = {
     "STRUCTURE": "IMPLEMENT",
 }
 #: task kinds that write source: they get the project's rules as a generated block (rules.py)
-RULES_TASKS = ("IMPLEMENT", "IMPLEMENT_STEPS", "FIX", "FIX_FINAL", "STRUCTURE", "SIMPLIFY")
+RULES_TASKS = ("IMPLEMENT", "IMPLEMENT_STEPS", "FIX", "FIX_FINAL", "STRUCTURE")
 #: Only the plain command forms are pre-approved (--allowedTools); a `cd`/PATH prefix, a pipe
 #: or a `;`/`&&` chain makes the permission check deny the call (seen in live runs on Windows:
 #: `dotnet test ... | Select-String`, `...; echo`). The PreToolUse hook blocks them with this
@@ -329,7 +327,7 @@ TEXT_CHECK_TASK = (
     '"None." when none contradicts.'
 )
 #: roles that get templates/coding_guidelines.md appended (role_text)
-GUIDELINE_ROLES = ("implement", "review")
+GUIDELINE_ROLES = ("implement", "tests", "review")
 #: failed final checks one automatic repair may fix before the human sees them (by the start
 #: of the check's name): the implementer owns the first group, the test writer the second
 FINAL_SRC_CHECKS = (
@@ -623,9 +621,6 @@ TASKS = {
     "have no IDs: use them as evidence. More detail: {out}/events.jsonl (feature={f}), "
     "{out}/{f}/, {out}/runs/*{f}*.json.",
 }
-
-
-TASKS[simplify.PHASE] = simplify.TASK
 
 
 def parse_result(stdout: str, stderr: str = "") -> dict[str, Any]:
@@ -3386,7 +3381,6 @@ class Orchestrator:
     def phase_review(self, feature: str, prog: dict[str, Any]) -> None:
         sub = prog.get("sub") or "agent"
         if sub == "agent":
-            simplify.run(self, feature, prog)  # its own commit, or the code as it was
             task = self.task_text("REVIEW", feature)
             parked = self.parked_ids(prog, plan_steps(self.cfg, feature))
             if parked:
@@ -4173,15 +4167,6 @@ class Orchestrator:
                 *crossed,
                 *(["", *red] if (red := newly_red.section(prog.get("red_before") or [])) else []),
                 *(["", *reach] if (reach := self.cause_reach_lines(prog)) else []),
-                *(
-                    ["", *done]
-                    if (
-                        done := simplify.facts_lines(
-                            since_spec_approval(read_events(self.cfg, feature))
-                        )
-                    )
-                    else []
-                ),
             ],
         )
         (d / "final_facts.md").write_text(facts, encoding="utf-8")

@@ -45,6 +45,12 @@ the source files this feature changed (the whole file, not only the diff) agains
 - no dead defensive branches (checks for states the code cannot reach);
 - not fragmented either: no one-method helper classes, no splitting that makes the reader jump
   between files to follow one idea;
+- less code, in lines this feature added: code no spec row and no test needs (an unused
+  parameter, branch, option or return value) is a finding, kind `delete`; so is what the
+  code base, the standard library or an installed dependency already does, kind `reuse`; so
+  are two blocks that do the same, a helper used once that says no more than its body, and
+  an abstraction with one implementation and one caller, kind `merge`. Name the kind and
+  the lines it saves. Shorter but harder to read is no finding;
 - the coding guidelines at the end (the implementer works by them); a breach in the
   feature's diff is a finding.
 Also read {code_map} (if it exists): code that contradicts the map's "how they work together"

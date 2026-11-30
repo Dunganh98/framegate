@@ -12,7 +12,6 @@ BRIEF_RUN_PHASES = (
     "TESTS",
     "TEST_REVIEW",
     "IMPLEMENT",
-    "SIMPLIFY",
     "REVIEW",
     "TRIAGE",
     "DIAGNOSIS",

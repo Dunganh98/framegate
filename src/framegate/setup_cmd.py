@@ -287,7 +287,7 @@ def build(start: pathlib.Path) -> dict[str, Any]:
         f"final gate is yours) - {risk.never_auto_words(cfg)}",
         *(f"**Environment** - {line}" for line in data.get("env_gaps") or []),
         "Defaults taken for everything else (which tests the step checks leave out, coverage "
-        "and mutation thresholds, risk limits, the simplify pass): change them later in "
+        "and mutation thresholds, risk limits): change them later in "
         f"{CONFIG_FILE}.",
     ]
     return {

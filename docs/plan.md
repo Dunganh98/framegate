@@ -208,7 +208,7 @@ Checked against the code on 2026-11-30.
 | Retro panel (two reviewers and a synthesizer) | planned | One retro run today |
 | Risk rating on every final brief, logged next to the human's decision | built | Computed from the run's records |
 | Final gate passed without a person on low risk | built | Off by default. Once a project's track record is met the final brief offers `framegate auto on`; the owner decides. Strict limits, never-automatic paths (deploy / CI, schema, docs), `framegate stats --risk` as the evidence. No setting is loosened yet |
-| Simplify pass | built | One agent run before the review; kept only when every check stays green |
+| Less code at write time | built | A ladder in the coding guidelines for the implementer and the test writer; the reviewer's findings name delete, reuse or merge. The separate simplify pass is removed |
 | Fast lane | planned | |
 | Before-PR flow | partly | Publish and description built; rebase, re-check, CI rules and risk tier in the text are not |
 | Project's CI rules at the step gate | built | Rule commands as checks at step, fix and final gates; the rules as a generated block in the agents' tasks |
@@ -244,15 +244,12 @@ logged ratings, the human's decisions and the escaped defects of past tasks supp
 person, and once the record is met the final brief offers `framegate auto on`.
 *Left to do:* loosen single settings when real tasks give the evidence.
 
-**3. Simplify pass.** One agent shrinks the task's diff with the tests unchanged, before the
-review. *Evidence:* the task's diff is often larger than the original author's (21 source lines
-against 6, 18 against 5). *Result so far:* six runs, no diff made smaller. *Candidate redesign,
-not decided:* less code at write time (the implementer takes the first that works: not needed
-at all, already in the code base, standard library, installed dependency, one clear line,
-minimum code); the pass becomes a review that lists numbered findings (delete, reuse, merge)
-with the lines each saves; the engine applies one finding at a time and keeps it only when the
-tests pass and the diff is smaller. The pass touches no test file, only files of the task's
-diff, and removes no error handling.
+**3. Less code.** Built: the implementer and the test writer take the first that works (not
+needed at all, already in the code base, standard library, installed dependency, one clear
+line, minimum code), and the reviewer lists delete, reuse and merge findings with the lines
+each saves. The separate pass that shrank the diff after the fact is removed: six runs, no
+diff made smaller. *Left to do:* measure the diff size against the original author's on the
+next replay round.
 
 **4. Mechanical work as commands, not model turns.** Setup becomes two commands: one installs,
 surveys and prints the confirmation table, one writes the files and runs the setup check. The
