@@ -72,6 +72,7 @@ from framegate.adapters.base import (
 )
 from framegate.api_error import detect_api_error
 from framegate.checks import (
+    after_gate,
     baseline,
     check_signature,
     existing_members,
@@ -1432,15 +1433,8 @@ class Orchestrator:
             fh.write(f"## {label}\n\n" + "\n".join(notes) + "\n\n")
         self.progress(feature, f"[{label}] step gate notes (not blocking): {self.rel(path)}")
 
-    def gate_notes_context(self, feature: str) -> str:
-        """Task lines that point at the notes of the step gates ("" = none)."""
-        path = self.fdir(feature) / step_notes.FILE
-        if not path.is_file():
-            return ""
-        return (
-            f"\n\nNotes of the step gates (not failures): {self.rel(path)}. Lines no test of "
-            "the feature runs, and comments beside changed code that may be out of date."
-        )
+    def gate_notes_context(self, feature: str, judge: bool = False) -> str:
+        return after_gate.context(self.cfg, feature, judge)
 
     def timed_check(
         self, feature: str, name: str, run: Callable[[], CheckResult], phase: str = "TESTS"
@@ -3405,7 +3399,7 @@ class Orchestrator:
                     + ". Read that code against the report and write a failing test where "
                     "it is still wrong."
                 )
-            task += self.formatted_note(feature) + self.gate_notes_context(feature)
+            task += self.formatted_note(feature) + self.gate_notes_context(feature, True)
             self.agent("REVIEW", feature, prog, task)
             self.collect_questions(feature, "REVIEW", "adversarial reviewer")
             self.take_structure_findings(feature, prog)

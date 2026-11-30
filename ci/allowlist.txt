@@ -95,7 +95,7 @@ docstring src/framegate/known_red.py 3
 docstring src/framegate/moved.py 1
 docstring src/framegate/newly_red.py 6
 docstring src/framegate/notify.py 3
-docstring src/framegate/orchestrator.py 151
+docstring src/framegate/orchestrator.py 150
 docstring src/framegate/pipeline.py 17
 docstring src/framegate/ported.py 9
 docstring src/framegate/preflight.py 15
@@ -232,7 +232,7 @@ file-size src/framegate/doc_proposals.py 490
 file-size src/framegate/doctor.py 570
 file-size src/framegate/followup.py 598
 file-size src/framegate/gates.py 1191
-file-size src/framegate/orchestrator.py 6322
+file-size src/framegate/orchestrator.py 6316
 file-size src/framegate/pipeline.py 593
 file-size src/framegate/preflight.py 518
 file-size src/framegate/probe.py 624

@@ -8,6 +8,15 @@ ASK = (
     "Ask the human about each decision without a source; their answer is recorded with "
     "`framegate decide {feature} D<n> <answer>`."
 )
+JUDGE = (
+    "Decisions the implementer logged, each with the source it names. Check every source "
+    "against the spec, the code and the docs, and write under `## Decisions` in review.md: "
+    "`- D<n>: source: <task | code | docs> <where>` for a decision whose source you found or "
+    "corrected, `- D<n>: no source` where nothing states it, and one line per decision that "
+    "is not logged (a new name, signature, default, format or error rule the spec does not "
+    "state): `- <KIND> [<spec ID>]: <what> (source: <task | code | docs> <where>)`, without "
+    "the source when nothing states it. A decision is no finding and needs no test."
+)
 NAMES = "New names that no spec file and no decision names (ask what they are for):"
 LOOSE = "Changed code that no test of the task names (a hint; the coverage check is the proof):"
 
@@ -31,6 +40,15 @@ def _block(title: str, found: list[str]) -> list[str]:
         return []
     more = [f"- ... {len(found) - MAX_LINES} more"] if len(found) > MAX_LINES else []
     return ["", title, *(f"- {x}" for x in found[:MAX_LINES]), *more]
+
+
+def judge_task(cfg: Config, feature: str) -> str:
+    rows = decisions.read(cfg, feature)
+    names = unexplained_names(cfg, feature, graph.read(cfg, feature))
+    if not (rows or names):
+        return ""
+    out = ["", "", JUDGE, *(decisions.line(r) for r in rows), *_block(NAMES, names)[1:]]
+    return "\n".join(out)
 
 
 def lines(cfg: Config, feature: str) -> list[str]:

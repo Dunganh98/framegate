@@ -4,7 +4,8 @@ import pathlib
 
 import pytest
 
-from framegate import decisions
+from framegate import decision_facts, decisions
+from framegate.checks import after_gate
 from framegate.config import parse_config
 
 
@@ -66,6 +67,47 @@ def test_a_step_note_becomes_rows_and_a_retry_takes_its_place(tmp_path: pathlib.
         ("D4", "error", "", ""),
         ("D5", "name", "", ""),
     ]
+
+
+REVIEW = """\
+## Structure findings
+- src/a.py: two concepts -> split
+
+## Decisions
+- D1: no source
+- d2: source: task "pages of 50"
+- D3: source: code src/q.py:9
+- D9: source: docs nowhere
+- ERROR [FT-R-002]: an empty page raises ValueError
+"""
+
+
+def test_the_reviewer_judges_the_sources_and_adds_what_was_not_logged(
+    tmp_path: pathlib.Path,
+) -> None:
+    cfg = parse_config(tmp_path, {})
+    decisions.take(cfg, "f", NOTE)
+    decisions.answer(cfg, "f", "D3", "one query is fine")
+    for _ in range(2):
+        decisions.judge(cfg, "f", REVIEW)
+    rows = decisions.read(cfg, "f")
+    assert [(r.id, r.source, r.ref, r.judged, r.by) for r in rows] == [
+        ("D1", "", "", "reviewer", "implementer"),
+        ("D2", "task", '"pages of 50"', "reviewer", "implementer"),
+        ("D3", "answer", "one query is fine", "", "implementer"),
+        ("D4", "", "", "", "reviewer"),
+    ]
+    assert (rows[3].kind, rows[3].where) == ("error", "Decisions")
+
+
+def test_the_reviewer_s_task_lists_the_decisions_to_judge(tmp_path: pathlib.Path) -> None:
+    cfg = parse_config(tmp_path, {})
+    assert after_gate.context(cfg, "f", judge=True) == ""
+    decisions.take(cfg, "f", NOTE)
+    task = after_gate.context(cfg, "f", judge=True)
+    assert task.startswith("\n\n" + decision_facts.JUDGE + "\n- D1 assumption [FT-R-001]: ")
+    assert task.endswith("- D3 deviation [none]: one query, not two (docs docs/api.md)")
+    assert after_gate.context(cfg, "f") == ""
 
 
 def test_decide_lists_the_rows_and_records_an_answer(tmp_path: pathlib.Path) -> None:

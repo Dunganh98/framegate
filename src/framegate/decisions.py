@@ -21,7 +21,11 @@ KINDS = (
     "error",
 )
 SOURCES = ("task", "code", "docs", "answer")
-IMPLEMENTER = "implementer"
+IMPLEMENTER, REVIEWER = "implementer", "reviewer"
+VERDICT = re.compile(
+    rf"^\s*[-*]\s*(D\d+)\s*:\s*(?:no source|source:\s*({'|'.join(SOURCES[:3])})\b\s*(.*?))\s*$",
+    re.I,
+)
 LINE = re.compile(rf"^\s*[-*]\s*({'|'.join(KINDS)})\s*\[([^\]]*)\]\s*:?\s*(.+?)\s*$", re.I)
 SOURCE = re.compile(rf"\s*\(source:\s*({'|'.join(SOURCES)})\b\s*(.*)\)$", re.I)
 NONE = re.compile(r"^\s*(?:decisions|assumptions)\s*:\s*none\b", re.I)
@@ -37,6 +41,7 @@ class Decision:
     spec_ids: list[str] = field(default_factory=list)
     by: str = ""
     where: str = ""
+    judged: str = ""
 
 
 def read(cfg: Config, feature: str) -> list[Decision]:
@@ -137,6 +142,21 @@ def take(cfg: Config, feature: str, note: str, by: str = IMPLEMENTER) -> None:
             rows.append(numbered[-1])
     if rows != old:
         _write(cfg, feature, rows)
+
+
+def judge(cfg: Config, feature: str, review: str, by: str = REVIEWER) -> None:
+    old = read(cfg, feature)
+    said = {m.group(1).upper(): m for m in map(VERDICT.match, review.splitlines()) if m}
+    rows = []
+    for row in old:
+        m = said.get(row.id)
+        if m and row.source != "answer":
+            source, ref = (m.group(2) or "").lower(), (m.group(3) or "").strip()
+            row = replace(row, source=source, ref=ref, judged=by)
+        rows.append(row)
+    if rows != old:
+        _write(cfg, feature, rows)
+    take(cfg, feature, review, by)
 
 
 def answer(cfg: Config, feature: str, row_id: str, text: str) -> Decision:
