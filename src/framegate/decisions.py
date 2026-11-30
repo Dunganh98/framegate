@@ -181,6 +181,18 @@ def assumptions(cfg: Config, feature: str) -> list[Assumption]:
     ]
 
 
+def retro_items(cfg: Config, feature: str) -> list[Assumption]:
+    rows = sorted(read(cfg, feature), key=lambda r: (r.kind, r.spec_ids))
+    return [
+        Assumption(
+            r.where,
+            ", ".join(r.spec_ids) or "none",
+            f"{r.kind} ({f'{r.source} {r.ref}'.strip() or 'no source'}): {r.text}",
+        )
+        for r in rows
+    ]
+
+
 def unsourced(rows: list[Decision]) -> list[Decision]:
     return [r for r in rows if not r.source]
 

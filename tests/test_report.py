@@ -134,6 +134,6 @@ def test_retro_items_of_the_three_gate_flow() -> None:
     assert "### V1 — t::a\nTriage (test reviewer): VALID\nReason: R-001" in t
     assert "Resolution: fixed by the implementer" in t
     assert "### V2 — t::b\nTriage (test reviewer): DISMISSED\nReason: not in spec" in t
-    assert "### A1 — Step 1 — a [F-E-001]\nAssumption: bool is int" in t
-    assert "assumptions 1; parked items 1" in t
+    assert "### A1 — Step 1 — a [F-E-001]\nbool is int" in t
+    assert "decisions 1; parked items 1" in t
     assert missing_ids("A1, P1 and P10", ["A1", "P1", "P2"]) == ["P2"]

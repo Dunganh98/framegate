@@ -98,6 +98,12 @@ def test_the_reviewer_judges_the_sources_and_adds_what_was_not_logged(
         ("D4", "", "", "", "reviewer"),
     ]
     assert (rows[3].kind, rows[3].where) == ("error", "Decisions")
+    assert [(a.where, a.spec_id, a.text) for a in decisions.retro_items(cfg, "f")] == [
+        ("Step 1 — add", "FT-R-001", "assumption (no source): bool counts as int"),
+        ("Step 1 — add", "FT-R-001, FT-R-002", 'default (task "pages of 50"): page size is 50'),
+        ("Step 1 — add", "none", "deviation (answer one query is fine): one query, not two"),
+        ("Decisions", "FT-R-002", "error (no source): an empty page raises ValueError"),
+    ]
 
 
 def test_the_reviewer_s_task_lists_the_decisions_to_judge(tmp_path: pathlib.Path) -> None:

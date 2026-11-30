@@ -4694,7 +4694,7 @@ class Orchestrator:
             feature,
             read_events(self.cfg, feature),
             notes,
-            self.assumptions(feature),
+            decisions.retro_items(self.cfg, feature),
             archive.read_text(encoding="utf-8") if archive.is_file() else "",
             stopped,
             "\n\n".join(f"{p.name}:\n{p.read_text(encoding='utf-8').strip()}" for p in repairs),

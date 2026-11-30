@@ -198,7 +198,7 @@ def test_full_flow_human_mode(demo_repo: DemoRepo, capsys: pytest.CaptureFixture
         "questions 1 (1 round)",
         "human rejections 1",
         "review findings 2",
-        "assumptions 1",
+        "decisions 1",
         "parked items 1",
         "### Q1 — TESTS (test writer)",
         "### R1 — tests gate rejected",
