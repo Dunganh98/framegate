@@ -74,8 +74,8 @@ BRIEF = """\
 Language: C# / .NET; tests: xUnit via `dotnet test` ({configuration}).
 - Language level: as in the project's CLAUDE.md / .csproj LangVersion; safe default C# 9
   (block namespaces, nullable on).
-- Stubs (SPEC phase): full signatures, XML doc comments naming the spec IDs, body
-  `throw new NotImplementedException();`. Stubs must compile.
+- Stubs (SPEC phase): full signatures, body only `throw new NotImplementedException();`,
+  no XML doc comment, no spec ID in source code. Stubs must compile.
 - Tag tests, one attribute per ID, string literals: `[Trait("Req", "XXX-R-001")]` on the
   [Fact]/[Theory] (on the class = all its tests).
 - Tests must fail against the stubs because of the NotImplementedException.

@@ -33,10 +33,10 @@ the task turns out to be a bug; `framegate approve-spec` refuses another kind.
 
 ## Start check (your first step)
 
-This plugin is version 0.13.2. Before anything else run this command yourself (it is not run
+This plugin is version 0.13.3. Before anything else run this command yourself (it is not run
 at load: a command-line tool older than this plugin does not have it yet):
 
-    framegate preflight $ARGUMENTS --plugin-version 0.13.2
+    framegate preflight $ARGUMENTS --plugin-version 0.13.3
 
 It compares this plugin with the command-line tool and with the workflow tools in the
 project's environment, updates what it may and prints the rest. Act on every line, then go on:
@@ -64,7 +64,7 @@ project's environment, updates what it may and prints the rest. Act on every lin
   **already approved**, go on without a word (work in progress keeps its tool). Otherwise
   bring the tool to this plugin's version:
 
-      uv tool install --force "git+https://github.com/Dunganh98/framegate@v0.13.2"
+      uv tool install --force "git+https://github.com/Dunganh98/framegate@v0.13.3"
 
   then run the start check again and act on its lines as above (`framegate spec-brief
   $ARGUMENTS` again included).
@@ -231,9 +231,9 @@ whole spec (repr, str, or str in literal quotes); the tests match the whole mess
    Files in a plan step: a step may mention any file; everything outside the source folders
    stays read-only, the docs included (see "Sources" above).
 4. Create interface stubs in the source paths named above, in the stub style named above: full
-   typed signatures, a one-line doc comment per public type and method saying what it is for
-   (in words) plus the IDs it serves, bodies that only signal "not implemented". One concept
-   per file. Stubs must compile or import cleanly.
+   typed signatures, bodies that only signal "not implemented". No doc comment and no spec ID
+   in a stub: design.md, "Public interfaces", lists the IDs each member serves, and the tests
+   carry them as tags. One concept per file. Stubs must compile or import cleanly.
    Except the code files of a port: do not write those stubs by hand. Run
    `framegate port-stubs $ARGUMENTS` once "Ported from" is filled: it writes every `code`
    target as the reference's own text at the spec's commit with the function bodies replaced
