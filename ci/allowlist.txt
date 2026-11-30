@@ -95,7 +95,7 @@ docstring src/framegate/known_red.py 3
 docstring src/framegate/moved.py 1
 docstring src/framegate/newly_red.py 6
 docstring src/framegate/notify.py 3
-docstring src/framegate/orchestrator.py 154
+docstring src/framegate/orchestrator.py 153
 docstring src/framegate/pipeline.py 17
 docstring src/framegate/ported.py 9
 docstring src/framegate/preflight.py 15
@@ -227,14 +227,14 @@ file-size src/framegate/adapters/mutmut_runner.py 421
 file-size src/framegate/adapters/python.py 1487
 file-size src/framegate/chat.py 699
 file-size src/framegate/checks/spec_lint.py 523
-file-size src/framegate/cli.py 616
+file-size src/framegate/cli.py 611
 file-size src/framegate/config.py 1197
 file-size src/framegate/description.py 506
 file-size src/framegate/doc_proposals.py 490
 file-size src/framegate/doctor.py 570
 file-size src/framegate/followup.py 598
 file-size src/framegate/gates.py 1197
-file-size src/framegate/orchestrator.py 6353
+file-size src/framegate/orchestrator.py 6337
 file-size src/framegate/pipeline.py 593
 file-size src/framegate/preflight.py 518
 file-size src/framegate/probe.py 624
@@ -245,8 +245,8 @@ file-size src/framegate/replay/sandbox.py 512
 file-size src/framegate/replay/score.py 549
 file-size src/framegate/retro.py 654
 file-size src/framegate/setup_cmd.py 677
-file-size src/framegate/stats.py 446
-file-size tests/fake_claude.py 733
+file-size src/framegate/stats.py 439
+file-size tests/fake_claude.py 734
 file-size tests/test_chat.py 525
 file-size tests/test_checks.py 987
 file-size tests/test_doc_proposals.py 578

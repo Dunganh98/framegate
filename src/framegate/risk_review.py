@@ -109,11 +109,14 @@ def outcome_lines(cfg: Config, rows: list[Decision]) -> list[str]:
 
 
 def lines(cfg: Config, feature: str | None = None) -> list[str]:
+    from framegate import auto_final
+
     rows = decisions(read_events(cfg))
     if feature:
         rows = [d for d in rows if d.feature == feature]
     if not rows:
-        return [f"No decided final gate yet in {cfg.paths.out}/events.jsonl."]
+        none = f"No decided final gate yet in {cfg.paths.out}/events.jsonl."
+        return [none, auto_final.record_line(cfg)]
     out = [summary(rows) or "No final gate was decided by a person yet."]
     engine = sum(1 for d in rows if d.decision == ENGINE)
     if engine:
@@ -124,7 +127,7 @@ def lines(cfg: Config, feature: str | None = None) -> list[str]:
         + (": " + ", ".join(d.feature for d in wrong) if wrong else "")
         + '. [gates] final = "auto" passes only gates rated low.'
     )
-    out += outcome_lines(cfg, rows)
+    out += [*outcome_lines(cfg, rows), auto_final.record_line(cfg)]
     out.append("")
     for d in rows:
         why = f" ({'; '.join(d.reasons[:2])}" + (", ..." if len(d.reasons) > 2 else "")

@@ -176,7 +176,7 @@ Rules:
 
 ## 5. Status
 
-Checked against the code on 2026-11-24.
+Checked against the code on 2026-11-30.
 
 | Capability | Status | Note |
 |---|---|---|
@@ -201,13 +201,13 @@ Checked against the code on 2026-11-24.
 | CI job that runs the final gates | partly | GitHub Actions template; Azure Pipelines missing |
 | Run records and `framegate stats` (cost, time, tokens per run, check results, human decisions) | built | One event log and one metrics row per task |
 | Escaped-defect log (`framegate defect`), counted in `framegate stats` and shown to later retros | built | |
-| Tool-call log, test failures per spec ID | planned | |
+| Tool-call log per agent run; red tests per spec ID at every gate | built | In the events, `framegate stats <task>` and the retro input |
 | Assumptions logged with spec IDs and listed at the final gate | built | |
 | Structured decision log with a check that every run logged | planned | Free-text step notes today |
 | Retro with a backlog that counts repeats | built | |
 | Retro panel (two reviewers and a synthesizer) | planned | One retro run today |
 | Risk rating on every final brief, logged next to the human's decision | built | Computed from the run's records |
-| Final gate passed without a person on low risk | partly | Built behind a switch, off by default. Strict limits, default never-automatic paths (deploy / CI, schema, docs), a track record it needs, `framegate stats --risk` as the evidence. Not switched on: no setting is loosened yet |
+| Final gate passed without a person on low risk | built | Off by default. Once a project's track record is met the final brief offers `framegate auto on`; the owner decides. Strict limits, never-automatic paths (deploy / CI, schema, docs), `framegate stats --risk` as the evidence. No setting is loosened yet |
 | Simplify pass | built | One agent run before the review; kept only when every check stays green |
 | Fast lane | planned | |
 | Before-PR flow | partly | Publish and description built; rebase, re-check, CI rules and risk tier in the text are not |
@@ -232,17 +232,17 @@ task or a replay round before the next one starts.
 **Next, in this order:** a new replay candidate set with many hidden tests and probes
 (section 7), then the decision graph per run (item 10), then items 5 and 6.
 
-**1. The quality half of the metric.** A command to log an escaped defect against the task that
-caused it, then the tool-call log and test failures per spec ID. It is cheap, and it comes first: without it "escaped defects near zero", the half of the metric
-that matters most, is not measured.
+**1. The quality half of the metric.** Built: the escaped-defect log, the tool-call log and the
+red tests per spec ID. *Left to do:* nothing; item 9 reads these logs.
 
 **2. Risk-based approval, switched on.** A task with low risk, all checks green and no question
 passes the final gate without a person. Listed paths (schema, deploy, CI, docs) always need one.
 *Evidence:* most final gates in the replay rounds had 0 or 1 question. It starts strict and is loosened only with evidence: every
 threshold is a setting with the strict value as its default, and a setting is relaxed when the
 logged ratings, the human's decisions and the escaped defects of past tasks support it.
-*Left to do:* compare the logged rating with the human's decisions, give the path list its
-defaults, then turn it on.
+*Built:* the rating, the path list, the track record, and the offer: the default stays a
+person, and once the record is met the final brief offers `framegate auto on`.
+*Left to do:* loosen single settings when real tasks give the evidence.
 
 **3. Simplify pass.** One agent shrinks the task's diff with the tests unchanged, before the
 review. *Evidence:* the task's diff is often larger than the original author's (21 source lines

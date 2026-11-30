@@ -12,12 +12,12 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from framegate import red_ids, tool_calls
 from framegate.config import Config
 from framegate.state import log_event
 
 #: the chat digest in retro_input.md: the newest notes, each one line of at most this length
-CHAT_NOTES = 40
-CHAT_NOTE_CHARS = 300
+CHAT_NOTES, CHAT_NOTE_CHARS = 40, 300
 
 
 def chat_note(cfg: Config, feature: str, text: str) -> int:
@@ -368,7 +368,7 @@ def build(
                     [f"Question: {q}", "Answer:", _block(reply, 800)],
                 )
         elif kind == "gate" and not e.get("passed"):
-            failed = ", ".join(e.get("failed") or []) or "(not recorded)"
+            failed = (", ".join(e.get("failed") or []) or "(not recorded)") + red_ids.words(e)
             item(
                 "F",
                 f"{_where(e)}, attempt {e.get('attempt')}",
@@ -458,7 +458,7 @@ def build(
                     [f"Finding: {_block(str(text), 800)}", f"Fix: {fix}"],
                 )
         elif kind == "final_gates" and not e.get("passed"):
-            failed = ", ".join(e.get("failed") or []) or "(not recorded)"
+            failed = (", ".join(e.get("failed") or []) or "(not recorded)") + red_ids.words(e)
             item(
                 "G",
                 f"final gates failed: {failed}",
@@ -554,7 +554,7 @@ def build(
     for prefix, title in ID_PREFIXES.items():
         out += ["", f"## {title}", ""]
         out += ["\n\n".join(sections[prefix]) if sections[prefix] else "None."]
-    out += run_health(events)
+    out += [*run_health(events), *tool_calls.retro_section(events)]
     chat = chat_digest(events)
     if chat:
         out += ["", "## Chat (the chat's own notes: questions, replies, hand work, refusals)", ""]

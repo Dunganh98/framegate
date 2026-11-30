@@ -161,7 +161,7 @@ def test_build_all_kinds() -> None:
 
 
 def test_summarize_denials() -> None:
-    from framegate.orchestrator import summarize_denials
+    from framegate.tool_calls import summarize_denials
 
     raw = [
         {

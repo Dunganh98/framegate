@@ -48,12 +48,14 @@ from framegate import (
     notify,
     ported,
     procs,
+    red_ids,
     red_tree,
     references,
     risk,
     rules,
     simplify,
     task_base,
+    tool_calls,
     unrunnable,
 )
 from framegate import brief as briefs
@@ -624,27 +626,6 @@ TASKS = {
 
 
 TASKS[simplify.PHASE] = simplify.TASK
-
-
-def summarize_denials(raw: Any, limit: int = 300) -> list[dict[str, str]]:
-    """`permission_denials` of a `claude -p` JSON result -> [{tool, input}] with the input
-    trimmed to its command / file path (or compact JSON)."""
-    out: list[dict[str, str]] = []
-    for d in raw if isinstance(raw, list) else []:
-        if not isinstance(d, dict):
-            continue
-        inp = d.get("tool_input")
-        if isinstance(inp, dict):
-            text = next(
-                (str(inp[k]) for k in ("command", "file_path", "notebook_path", "url") if k in inp),
-                json.dumps(inp, ensure_ascii=False),
-            )
-        else:
-            text = "" if inp is None else str(inp)
-        if len(text) > limit:
-            text = text[:limit] + "..."
-        out.append({"tool": str(d.get("tool_name", "?")), "input": text})
-    return out
 
 
 def parse_result(stdout: str, stderr: str = "") -> dict[str, Any]:
@@ -1260,7 +1241,7 @@ class Orchestrator:
         )
         if stdout.count("\n") > 1:
             (runs / f"{stamp}-{feature}-{phase}.stream.jsonl").write_text(stdout, encoding="utf-8")
-        denials = summarize_denials(res.get("permission_denials"))
+        denials = tool_calls.summarize_denials(res.get("permission_denials"))
         log_event(
             self.cfg,
             feature,
@@ -1280,6 +1261,7 @@ class Orchestrator:
             denials=len(denials),
             session=res.get("session_id"),
             **token_usage(res),
+            **tool_calls.record(self.cfg, feature, stdout, phase=phase, step=step),
             **({"usage_limit": True} if limit else {}),
             **({"api_error": True} if not limit and detect_api_error(res) else {}),
         )
@@ -1838,6 +1820,7 @@ class Orchestrator:
                 seconds=round(time.time() - t0),
                 grown=rep.structure.get("grown") or [],
                 **({"fidelity": rep.fidelity} if rep.fidelity else {}),
+                **red_ids.event(self.adapter, feature, t0),
             )
             if rep.ok:
                 self.keep_gate_notes(feature, label, rep.notes)
@@ -3631,6 +3614,7 @@ class Orchestrator:
             **({"fidelity": rep.fidelity} if rep.fidelity else {}),
             **({"not_measured": rep.not_measured} if rep.not_measured else {}),
             **{k: v for k, v in found.items() if v},
+            **red_ids.event(self.adapter, feature, t0),
         )
         blind = [
             n + (" [tool failure]" if n in rep.tool_failures else "") for n in rep.not_measured

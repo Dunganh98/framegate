@@ -504,7 +504,7 @@ def _final_brief(
             not_measured=dict(rated.get("not_measured") or {}),
             blocked=list(rated.get("blocked") or []),
         )
-        lines.append(rating.line(auto=orch.cfg.final_gate == "auto"))
+        lines.append(risk.brief_line(orch.cfg, rating))
     for title, names in (
         ("Proven by the tests", ("proven",)),
         ("Not proven (check it by using it)", ("not proven",)),

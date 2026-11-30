@@ -150,6 +150,12 @@ class Assessment:
         )
 
 
+def brief_line(cfg: Config, rating: Assessment) -> str:
+    from framegate import auto_final
+
+    return rating.line(cfg.final_gate == "auto") + auto_final.offer(cfg, rating)
+
+
 def moved_lines(diff: str) -> tuple[int, int]:
     """A `git diff -U0` -> (moved lines, moved lines that left a file that still exists).
     A line is moved when it is removed in one place and added, the same but for its

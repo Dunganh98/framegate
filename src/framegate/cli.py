@@ -68,6 +68,9 @@ commands:
                           `stats` counts them, a later task's retro sees the open ones on
                           its files or spec IDs
   defect --close X3 [--fix ...]   the fix is in; defect [--all]: list the open (all) ones
+  auto [on|off]           low-risk final gates without you ([gates] final): on (between
+                          tasks), off, or no word: the state and what the track record of
+                          your past final-gate decisions still needs
   install-tools [--dry-run] [--update]  install what the workflow needs into the
                           project's environment (python: the framegate pytest plugin, pytest,
                           pytest-cov, hypothesis, diff-cover, the gate commands' tools);
@@ -246,6 +249,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "--risk", action="store_true", help="the risk rating next to your final-gate decisions"
     )
+    p = sub.add_parser("auto", help="low-risk final gates without you: on, off, or the state")
+    p.add_argument("mode", nargs="?", choices=["on", "off"])
     p = sub.add_parser("defect", help="log a bug found after a task was accepted")
     p.add_argument("feature", nargs="?", help="the task that caused it")
     p.add_argument("--what", default="", help="one line: what is wrong")
@@ -465,21 +470,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "deferred":
             from framegate import deferred
 
-            if args.later:
-                from framegate import task_base
-                from framegate.adapters import get_adapter
+            return deferred.run(cfg, args)
+        if args.command == "auto":
+            from framegate import auto_final
 
-                rel = args.later.replace("\\", "/")
-                n = task_base.formatted_lines(get_adapter(cfg), [rel]).get(rel)
-                entry = deferred.split_later(cfg, args.feature, rel, n)
-                print(entry.line() if entry else f"error: no file {args.later}")
-                return 0 if entry else 1
-            lines = deferred.listing(cfg, args.file)
-            end = ":" if lines else "."
-            print(f"{len(lines)} open deferred item(s) in {deferred.PATH}{end}")
-            for line in lines:
-                print(line)
-            return 0
+            return auto_final.run(cfg, args.mode)
         if args.command == "uses":
             from framegate import uses
             from framegate.adapters import get_adapter

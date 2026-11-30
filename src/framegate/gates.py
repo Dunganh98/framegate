@@ -732,7 +732,7 @@ def checks(
         def step_tests() -> CheckResult:
             cfg = adapter.cfg
             if not contested and not cfg.unrunnable_tests and not later:
-                run = adapter.run_tests(req_ids=reqs)
+                run = adapter.run_tests(req_ids=reqs, junit=cfg.out_dir / "step_tests.xml")
                 return CheckResult("PASS" if run.status == "passed" else "FAIL", run.output)
             run = adapter.run_tests(req_ids=reqs, junit=cfg.out_dir / "step_tests.xml")
             run, waits = without_later(run, later)
