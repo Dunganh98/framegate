@@ -1,4 +1,5 @@
 {
+  "0.14.2": "less code is written at write time and the simplify pass is gone; a project keeps its own Python, its environment gets only the framegate-pytest plugin.",
   "0.14.1": "agent runs log their tool calls and gates the failing tests per spec ID (framegate stats, retro); once your past decisions agree with the risk rating the final brief offers framegate auto on.",
   "0.14.0": "framegate needs Python 3.12 or newer; the repository holds no project-specific names or material, and the rule check can refuse a list of words kept outside it.",
   "0.13.4": "a test that is red at the end of a task runs once more on the state before the task, so only a test the task broke is held against it.",
