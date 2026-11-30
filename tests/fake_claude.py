@@ -721,8 +721,9 @@ def main() -> int:
     print(json.dumps({"type": "system", "subtype": "init", "session_id": "fake"}))
     for i in range(api_turns):
         # one API turn can arrive as several lines (one per content block), same message id
-        for block in ("thinking", "tool_use"):
-            msg = {"id": f"msg_{i}", "role": "assistant", "content": [{"type": block}]}
+        call = {"type": "tool_use", "id": f"t{i}", "name": "Read", "input": {"file_path": "x"}}
+        for block in ({"type": "thinking"}, call):
+            msg = {"id": f"msg_{i}", "role": "assistant", "content": [block]}
             print(json.dumps({"type": "assistant", "message": msg}))
         print(json.dumps({"type": "user", "message": {"role": "user", "content": []}}))
     print(json.dumps(result))

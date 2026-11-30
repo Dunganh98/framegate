@@ -12,25 +12,15 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from framegate import defects, risk_review
+from framegate import defects, red_ids, risk_review, tool_calls
 from framegate.config import Config
 from framegate.retro import split_questions
 from framegate.state import read_events
 
 #: the phases in run order (others, e.g. TEST_REVIEW or TRIAGE, are listed after them by cost)
-PHASE_ORDER = [
-    "SPEC_UPDATE",
-    "TESTS",
-    "TEST_REVIEW",
-    "IMPLEMENT",
-    "SIMPLIFY",
-    "REVIEW",
-    "TRIAGE",
-    "SUMMARY",
-    "DOC_CHECK",
-    "DOCS",
-    "RETRO",
-]
+PHASE_ORDER = (
+    "SPEC_UPDATE TESTS TEST_REVIEW IMPLEMENT SIMPLIFY REVIEW TRIAGE SUMMARY DOC_CHECK DOCS RETRO"
+).split()
 
 
 @dataclass
@@ -80,6 +70,8 @@ class FeatureStats:
     defects: list[str] = field(default_factory=list)
     #: the simplify pass, in words (source lines before and after, or why it was dropped)
     simplify: str = ""
+    #: the tool calls per phase and the spec IDs whose tests failed gates, in words
+    quality: list[str] = field(default_factory=list)
 
     @property
     def cost(self) -> float:
@@ -230,6 +222,7 @@ def feature_stats(feature: str, events: list[dict[str, Any]]) -> FeatureStats:
             waiting = ts
         elif kind == "retro_coverage":
             st.done = True
+    st.quality = [*tool_calls.lines(events), *red_ids.lines(events)]
     return st
 
 
@@ -404,7 +397,7 @@ def detail(st: FeatureStats) -> list[str]:
         )
     if st.simplify:
         lines.append(f"Simplify pass: {st.simplify}")
-    lines.append(f"Escaped defects: {len(st.defects)}")
+    lines += [*st.quality, f"Escaped defects: {len(st.defects)}"]
     lines += [f"  {x}" for x in st.defects]
     return lines
 
