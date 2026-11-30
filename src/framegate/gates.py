@@ -66,12 +66,12 @@ from framegate.adapters.base import (
 )
 from framegate.checks import (
     added_docs,
+    after_gate,
     frame_diff,
     leftovers,
     mutation,
     plan_rewords,
     removed_guards,
-    step_notes,
     steps_log,
     structure,
     test_smells,
@@ -1067,15 +1067,9 @@ def gate_report(
         else {}
     )
     extra = run_extra_checks(adapter, feature, emit, durations, waiting) if scope == "final" else {}
-    notes: list[str] = []
-    if scope == "step" and steps and feature and not red_blockers(failed):
-        try:
-            with waiting("step notes"):
-                notes = step_notes.lines(adapter, feature)
-        except Exception:  # notes, never a reason to fail the gate
-            notes = []
-        for line in ["", *notes] if notes else []:
-            emit(line)
+    notes = after_gate.notes(adapter, feature, scope, steps, not red_blockers(failed), waiting)
+    for line in ["", *notes] if notes else []:
+        emit(line)
     return GateReport(
         not failed,
         "\n".join(lines),
