@@ -36,6 +36,7 @@ from framegate import (
     answered,
     api_error,
     backlog,
+    decisions,
     defaults,
     defects,
     deferred,
@@ -116,7 +117,6 @@ from framegate.gates import (
 from framegate.report import (
     TestReview,
     final_facts,
-    parse_assumptions,
     parse_causes,
     parse_test_review,
     parse_triage,
@@ -1720,6 +1720,7 @@ class Orchestrator:
             if text:
                 with open(self.fdir(feature) / "steps.md", "a", encoding="utf-8") as fh:
                     fh.write("\n" + text + "\n")
+                decisions.take(self.cfg, feature, text)
             p.unlink()
 
     def implement_loop(
@@ -4282,8 +4283,7 @@ class Orchestrator:
         )
 
     def assumptions(self, feature: str) -> list[Any]:
-        p = self.fdir(feature) / "steps.md"
-        return parse_assumptions(p.read_text(encoding="utf-8")) if p.is_file() else []
+        return decisions.assumptions(self.cfg, feature)
 
     def report_new_assumptions(self, feature: str, prog: dict[str, Any]) -> None:
         """One progress line per assumption the implementer added to steps.md."""

@@ -22,6 +22,68 @@ def test_decisions_are_numbered_rows_of_the_task(tmp_path: pathlib.Path) -> None
     assert decisions.unsourced(decisions.read(cfg, "f")) == [second]
 
 
+NOTE = """\
+## Step 1 — add
+Built add().
+- ASSUMPTION [FT-R-001]: bool counts as int (source: code src/a.py:3 (the old check))
+- default [FT-R-001, FT-R-002]: page size is 50
+- DEVIATION [none]: one query, not two (source: docs docs/api.md)
+- Assumption: not tagged
+
+## Step 2 — neg
+Decisions: none
+
+## Step 3 — fmt
+Built fmt().
+"""
+RETRY = "## Step 1 — add\n- DEFAULT [FT-R-001, FT-R-002]: page size is 50\n- NAME [none]: Pager\n"
+
+
+def test_a_step_note_becomes_rows_and_a_retry_takes_its_place(tmp_path: pathlib.Path) -> None:
+    cfg = parse_config(tmp_path, {})
+    assert decisions.unlogged(NOTE) == ["Step 3 — fmt"]
+    assert decisions.unlogged("Assumptions: none\n") == [] and decisions.unlogged("x\n") == [""]
+
+    decisions.take(cfg, "f", NOTE)
+    rows = decisions.read(cfg, "f")
+    assert [(r.id, r.kind, r.text, r.source, r.ref) for r in rows] == [
+        ("D1", "assumption", "bool counts as int", "code", "src/a.py:3 (the old check)"),
+        ("D2", "default", "page size is 50", "", ""),
+        ("D3", "deviation", "one query, not two", "docs", "docs/api.md"),
+    ]
+    assert [r.spec_ids for r in rows] == [["FT-R-001"], ["FT-R-001", "FT-R-002"], []]
+    assert {(r.by, r.where) for r in rows} == {("implementer", "Step 1 — add")}
+    assert [(a.where, a.spec_id, a.text) for a in decisions.assumptions(cfg, "f")] == [
+        ("Step 1 — add", "FT-R-001", "bool counts as int")
+    ]
+
+    decisions.add(cfg, "f", "error", "a reviewer's row", by="reviewer", where="Step 1 — add")
+    decisions.answer(cfg, "f", "d2", " keep 50 ")
+    decisions.take(cfg, "f", RETRY)
+    assert [(r.id, r.kind, r.source, r.ref) for r in decisions.read(cfg, "f")] == [
+        ("D2", "default", "answer", "keep 50"),
+        ("D4", "error", "", ""),
+        ("D5", "name", "", ""),
+    ]
+
+
+def test_decide_lists_the_rows_and_records_an_answer(tmp_path: pathlib.Path) -> None:
+    from framegate.cli import build_parser
+
+    cfg = parse_config(tmp_path, {})
+    decisions.take(cfg, "f", NOTE)
+    said: list[str] = []
+    parse = build_parser().parse_args
+    assert decisions.run(cfg, parse(["decide", "f"]), said.append) == 0
+    assert said[0] == "3 decision(s) of f, 1 without a source."
+    assert said[2] == "- D2 default [FT-R-001, FT-R-002]: page size is 50 (no source)"
+    assert decisions.run(cfg, parse(["decide", "f", "D2", "keep", "50"]), said.append) == 0
+    assert said[-1] == "- D2 default [FT-R-001, FT-R-002]: page size is 50 (answer keep 50)"
+    assert decisions.run(cfg, parse(["decide", "f", "D9", "x"]), said.append) == 1
+    assert decisions.run(cfg, parse(["decide", "f", "D1"]), said.append) == 1
+    assert len(decisions.unsourced(decisions.read(cfg, "f"))) == 0
+
+
 @pytest.mark.parametrize(
     ("kind", "text", "source"),
     [("guess", "x", ""), ("default", "x", "memory"), ("default", "  ", "code")],

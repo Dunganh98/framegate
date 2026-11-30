@@ -63,3 +63,7 @@ def test_a_restated_spec_row_and_swapped_cause_numbers_fail(tmp_path: pathlib.Pa
     # the note written again under the same heading takes the first one's place
     write(tmp_path, "out/f/steps.md", NOTE + "\n" + GOOD)
     assert steps_log.check(adapter, "f").status == "PASS"
+    write(tmp_path, "out/f/steps.md", GOOD + "\n## Step 2 — exit\nBuilt the exit code.\n")
+    res = steps_log.check(adapter, "f")
+    assert res.status == "FAIL" and res.summary == "1"
+    assert res.output.splitlines()[1].startswith("  Step 2 — exit: no decision is logged.")

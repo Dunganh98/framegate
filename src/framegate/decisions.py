@@ -1,9 +1,13 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass, field
+import re
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field, replace
+from typing import Any
 
 from framegate.config import Config
+from framegate.report import Assumption
 
 FILE = "decisions.jsonl"
 KINDS = (
@@ -17,6 +21,10 @@ KINDS = (
     "error",
 )
 SOURCES = ("task", "code", "docs", "answer")
+IMPLEMENTER = "implementer"
+LINE = re.compile(rf"^\s*[-*]\s*({'|'.join(KINDS)})\s*\[([^\]]*)\]\s*:?\s*(.+?)\s*$", re.I)
+SOURCE = re.compile(rf"\s*\(source:\s*({'|'.join(SOURCES)})\b\s*(.*)\)$", re.I)
+NONE = re.compile(r"^\s*(?:decisions|assumptions)\s*:\s*none\b", re.I)
 
 
 @dataclass(frozen=True)
@@ -56,14 +64,119 @@ def add(
         raise ValueError(f"source {source!r}: one of {', '.join(SOURCES)}")
     if not text.strip():
         raise ValueError("a decision needs its text")
-    number = len(read(cfg, feature)) + 1
-    row = Decision(f"D{number}", kind, text.strip(), source, ref, spec_ids or [], by, where)
+    rows = read(cfg, feature)
+    row = Decision(_next(rows), kind, text.strip(), source, ref, spec_ids or [], by, where)
+    _write(cfg, feature, [*rows, row])
+    return row
+
+
+def _next(rows: list[Decision]) -> str:
+    return f"D{max((int(r.id[1:]) for r in rows), default=0) + 1}"
+
+
+def _write(cfg: Config, feature: str, rows: list[Decision]) -> None:
     path = cfg.feature_out(feature) / FILE
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "a", encoding="utf-8") as fh:
-        fh.write(json.dumps(asdict(row)) + "\n")
-    return row
+    text = "".join(json.dumps(asdict(r)) + "\n" for r in rows)
+    path.write_text(text, encoding="utf-8", newline="\n")
+
+
+def sections(note: str) -> dict[str, list[str]]:
+    out: dict[str, list[str]] = {}
+    where = ""
+    for line in note.splitlines():
+        if line.startswith("## "):
+            where = line.lstrip("#").strip()
+            out[where] = []
+        elif line.strip():
+            out.setdefault(where, []).append(line)
+    return out
+
+
+def parse(note: str) -> list[Decision]:
+    out = []
+    for where, lines in sections(note).items():
+        for m in filter(None, map(LINE.match, lines)):
+            text = m.group(3)
+            src = SOURCE.search(text)
+            ids = [x.strip() for x in m.group(2).split(",")]
+            out.append(
+                Decision(
+                    "",
+                    m.group(1).lower(),
+                    text[: src.start()] if src else text,
+                    src.group(1).lower() if src else "",
+                    src.group(2).strip() if src else "",
+                    [i for i in ids if i and i.lower() != "none"],
+                    where=where,
+                )
+            )
+    return out
+
+
+def unlogged(note: str) -> list[str]:
+    return [
+        where
+        for where, lines in sections(note).items()
+        if not any(LINE.match(x) or NONE.match(x) for x in lines)
+    ]
+
+
+def take(cfg: Config, feature: str, note: str, by: str = IMPLEMENTER) -> None:
+    heads = set(sections(note))
+    old = read(cfg, feature)
+    found = {(r.where, r.kind, r.text): r for r in parse(note)}
+    rows = [
+        r for r in old if r.by != by or r.where not in heads or (r.where, r.kind, r.text) in found
+    ]
+    have = {(r.where, r.kind, r.text) for r in rows if r.by == by}
+    numbered = list(old)
+    for key, row in found.items():
+        if key not in have:
+            numbered.append(replace(row, id=_next(numbered), by=by))
+            rows.append(numbered[-1])
+    if rows != old:
+        _write(cfg, feature, rows)
+
+
+def answer(cfg: Config, feature: str, row_id: str, text: str) -> Decision:
+    rows = read(cfg, feature)
+    hit = next((r for r in rows if r.id.lower() == row_id.lower()), None)
+    if hit is None or not text.strip():
+        raise ValueError(f"{row_id}: no such decision of {feature}, or no answer given")
+    new = replace(hit, source="answer", ref=text.strip())
+    _write(cfg, feature, [new if r is hit else r for r in rows])
+    return new
+
+
+def assumptions(cfg: Config, feature: str) -> list[Assumption]:
+    return [
+        Assumption(r.where, ", ".join(r.spec_ids) or "none", r.text)
+        for r in read(cfg, feature)
+        if r.kind == "assumption"
+    ]
 
 
 def unsourced(rows: list[Decision]) -> list[Decision]:
     return [r for r in rows if not r.source]
+
+
+def line(row: Decision) -> str:
+    ids = ", ".join(row.spec_ids) or "none"
+    source = f"{row.source} {row.ref}".strip() or "no source"
+    return f"- {row.id} {row.kind} [{ids}]: {row.text} ({source})"
+
+
+def run(cfg: Config, args: Any, echo: Callable[[str], None] = print) -> int:
+    if args.answer:
+        try:
+            echo(line(answer(cfg, args.feature, args.answer[0], " ".join(args.answer[1:]))))
+        except ValueError as e:
+            echo(f"error: {e}")
+            return 1
+        return 0
+    rows = read(cfg, args.feature)
+    echo(f"{len(rows)} decision(s) of {args.feature}, {len(unsourced(rows))} without a source.")
+    for row in rows:
+        echo(line(row))
+    return 0
