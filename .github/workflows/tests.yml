@@ -1,11 +1,9 @@
-# The whole suite, on every push and pull request. It is not run on a developer machine
-# (about ten minutes here, over an hour on a laptop with slow process starts): locally only
-# the tests around a change run. A release is tagged from a commit this workflow passed.
+# The whole suite, once per pushed branch head; main is not run again: a branch holds main
+# before its release, so the merge has the tested tree, and the tag goes on the merge.
 name: tests
 on:
   push:
-    branches: ["**"]
-  pull_request:
+    branches-ignore: [main]
   workflow_dispatch:
 
 concurrency:

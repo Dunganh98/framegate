@@ -318,31 +318,28 @@ def regression_expecting(
     `feature`: its red existing tests are recorded (newly_red.py)."""
     names, problem = parked_test_names(adapter, exp)
     run, off = unrunnable.leave_out(adapter.cfg, suite_run.whole_suite(adapter))
-    if feature and baseline_recorded(adapter.cfg, feature) and not run.incomplete:
+    old: list[str] = []
+    if feature and not run.incomplete:
         other = split_failures(run.cases or [], names, exp.contested)[2]
-        newly_red.record(
-            adapter.cfg,
-            feature,
-            [n for n in other if n not in known],
-            [n for n in other if n in known],
-        )
-    res = unrunnable.noted(tests_expecting(run, exp, names, known), off)
+        run, old = newly_red.sorted_out(adapter, feature, run, other, known)
+    res = newly_red.noted(unrunnable.noted(tests_expecting(run, exp, names, known), off), old)
     if problem and res.status == "FAIL":
         res.output += f"\n({problem})"
     return res
 
 
 def regression_recording(adapter: LanguageAdapter, feature: str) -> Check:
-    """adapter.regression_check with its failures recorded: nothing failed at the spec
-    approval, so each one is newly red (newly_red.py)."""
+    """adapter.regression_check with its red existing tests recorded (newly_red.py): one
+    that was red before the task does not fail the check."""
 
     def run() -> CheckResult:
         res = adapter.regression_run()
         if res.incomplete:
             return incomplete_result(res.incomplete, res.output)
         red = [c.name for c in res.cases or [] if c.outcome in ("failed", "error")]
-        newly_red.record(adapter.cfg, feature, red, [])
-        return CheckResult("PASS" if res.status == "passed" else "FAIL", res.output)
+        res, old = newly_red.sorted_out(adapter, feature, res, red)
+        status = "PASS" if res.status == "passed" else "FAIL"
+        return newly_red.noted(CheckResult(status, res.output), old)
 
     return Check(adapter.regression_check().name, run)
 
@@ -818,7 +815,7 @@ def checks(
                         lambda: regression_expecting(adapter, ExpectedRed(), known, feature),
                     )
                 )
-            elif cov is not None and baseline_recorded(adapter.cfg, feature):
+            elif cov is not None and feature:
                 c.append(regression_recording(adapter, feature))
             elif cov is not None:
                 c.append(adapter.regression_check())
