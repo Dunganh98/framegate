@@ -710,8 +710,8 @@ bad, and the candidate is run again after the reset. Everything else: [replay.md
 [replay-candidates.md](replay-candidates.md).
 
 **The repository's own tools** (`tools/`, `ci/`). `release.py` releases one branch in a fixed order
-(version on the branch, full suite green, pull request, merge, full suite green on main, tag, branch
-deleted) and stops at the first failure. `affected_tests.py` picks the test files that reach the
+(main merged into the branch, version on the branch, one full-suite run, pull request, merge with
+the tested tree, tag, branch deleted) and stops at the first failure. `affected_tests.py` picks the test files that reach the
 changed code. `check_on_runs.py` tries the checks on recorded replay runs. `ci/check_rules.py` with
 `ci/allowlist.txt` freezes framegate's own counts of long files, comment blocks, suppressions and
 docstrings; a count may only go down. Why: the whole suite runs on CI only; a new check is tried on

@@ -169,6 +169,15 @@ def sh(*cmd: str, ok: bool = False) -> str:
     return r.stdout.strip()
 
 
+def holds_main(ref: str) -> bool:
+    return (
+        subprocess.run(
+            ["git", "merge-base", "--is-ancestor", f"origin/{MAIN}", ref], cwd=ROOT
+        ).returncode
+        == 0
+    )
+
+
 def full_run(sha: str, event: str = "push") -> str:
     out = sh("gh", "run", "list", "--workflow", WORKFLOW, "--commit", sha, "--json", RUN_FIELDS)
     return run_state(json.loads(out or "[]"), sha, event)
@@ -196,8 +205,10 @@ def preconditions(branch: str, version: str) -> None:
     sh("git", "fetch", "origin", "--tags", "--prune")
     if sh("git", "rev-parse", "--verify", "--quiet", f"refs/tags/v{version}", ok=True):
         raise Stop(f"tag v{version} exists")
-    if sh("git", "rev-parse", "--verify", "--quiet", f"origin/{branch}", ok=True) != head():
-        raise Stop(f"{branch} is not pushed (origin/{branch} is not its head)")
+    if not holds_main("HEAD"):
+        raise Stop(
+            f"origin/{MAIN} is not in {branch}: merge it first, so the one run tests the merge"
+        )
 
 
 def bump(branch: str, old: str, new: str, line: str) -> None:
@@ -214,7 +225,7 @@ def bump(branch: str, old: str, new: str, line: str) -> None:
         raise Stop(f"{e}\n{left}") from e
     sh("git", "add", "--", *files, "uv.lock")
     sh("git", "commit", "-m", f"Release {new}: {line}")
-    sh("git", "push", "origin", branch)
+    sh("git", "push", "-u", "origin", branch)
 
 
 def release(branch: str, new: str, line: str, minutes: int) -> None:
@@ -224,9 +235,6 @@ def release(branch: str, new: str, line: str, minutes: int) -> None:
     preconditions(branch, new)
     old = current_version(_read(ROOT / "pyproject.toml"))
     if bump_state(old, new, sh("git", "log", "-1", "--format=%s")) == "todo":
-        state = full_run(head())
-        if state != "green":
-            raise Stop(f"`full` on the head of {branch} ({head()[:7]}) is not green: {state}")
         bump(branch, old, new, line)
         print(f"bumped to {new}, pushed {head()[:7]}")
     sha = head()
@@ -240,16 +248,15 @@ def release(branch: str, new: str, line: str, minutes: int) -> None:
             if state != "open":
                 raise Stop("the pull request was created and is not listed")
             print(f"opened pull request #{number}")
-        check = f"the check of pull request #{number}"
-        wait_green(check, lambda: full_run(sha, "pull_request"), minutes)
         sh("gh", "pr", "merge", str(number), "--merge")
         print(f"merged #{number}")
     merged = json.loads(sh("gh", "pr", "view", str(number), "--json", "mergeCommit,state"))
     on_main = (merged.get("mergeCommit") or {}).get("oid") or ""
     if merged.get("state") != "MERGED" or not on_main:
         raise Stop(f"pull request #{number} is not merged")
-    wait_green(f"`full` on {MAIN} ({on_main[:7]})", lambda: full_run(on_main), minutes)
     sh("git", "fetch", "origin", MAIN)
+    if head(f"{on_main}^{{tree}}") != head(f"{sha}^{{tree}}"):
+        raise Stop(f"the merge {on_main[:7]} differs from the tested {sha[:7]}: not tagged")
     sh("git", "tag", f"v{new}", on_main)
     sh("git", "push", "origin", f"v{new}")
     print(f"tagged v{new} on {on_main[:7]}")
@@ -279,20 +286,17 @@ def dry_run(branch: str, new: str, line: str) -> list[str]:
         pr = f"unknown ({str(e).splitlines()[0][:120]})"
     after = "after the bump" if bumped == "todo" else ""
     tag = sh("git", "rev-parse", "--verify", "--quiet", f"refs/tags/v{new}", ok=True)
-    pushed = sh("git", "rev-parse", "--verify", "--quiet", f"origin/{branch}", ok=True) == sha
+    has_main = holds_main(branch)
     here = sh("git", "rev-parse", "--abbrev-ref", "HEAD")
     return [
         f"working tree clean: {'yes' if not sh('git', 'status', '--porcelain') else 'NO'}",
         f"on {branch}: {'yes' if here == branch else 'NO'}",
-        f"{branch} pushed (as of the last fetch): {'yes' if pushed else 'NO'}",
-        f"`full` on its head {sha[:7]}: {_try(lambda: full_run(sha))}",
+        f"origin/{MAIN} merged into {branch}: {'yes' if has_main else 'NO'}",
         f"what's-new line: {note_problem(line) or 'ok'}",
         f"version {old} -> {new}, release tests, commit, push: {bumped}",
-        f"`full` on the release commit: {after or _try(lambda: full_run(sha))}",
+        f"`full` on the release commit (the one run): {after or _try(lambda: full_run(sha))}",
         f"pull request: {pr}{f' #{number}' if number else ' (to open)' if pr == 'none' else ''}",
-        f"pull request check: {after or _try(lambda: full_run(sha, 'pull_request'))}",
-        f"merge with a merge commit: {'done' if pr == 'merged' else 'to do'}",
-        f"`full` on {MAIN}'s new head: after the merge",
+        f"merge, same tree as the tested commit: {'done' if pr == 'merged' else 'to do'}",
         f"tag v{new}: {'EXISTS' if tag else 'free'}",
         f"delete {branch} (remote, local), {MAIN} checked out and pulled: to do",
     ]
