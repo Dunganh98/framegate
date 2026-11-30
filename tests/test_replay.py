@@ -993,7 +993,7 @@ def test_the_guard_keeps_every_call_inside_the_run(tmp_path: pathlib.Path) -> No
     sandbox.write_deny(lay.driver, [], up=1)
     hook = json.loads((lay.driver / ".claude/settings.local.json").read_text(encoding="utf-8"))
     command = hook["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
-    assert command == "python -m framegate.replay.guard --up 1"  # no path: any shell runs it
+    assert command == "framegate-replay-guard --up 1"  # no path: any shell runs it
 
 
 # ---------- the usage limit ----------

@@ -61,7 +61,6 @@ PHASES = (
     "TESTS",
     "TEST_REVIEW",
     "IMPLEMENT",
-    "SIMPLIFY",
     "REVIEW",
     "TRIAGE",
     "DIAGNOSIS",
@@ -162,7 +161,7 @@ SCHEMA: dict[str, dict[str, tuple[type, ...]]] = {
         "max_low_overruled": (int,),
         "max_low_defects": (int,),
     },
-    "simplify": {"enabled": (bool,), "min_lines": (int,)},
+    "simplify": {"enabled": (bool,), "min_lines": (int,)},  # read by no code: old files load
     "checks": {"rules": (list,), "rules_text": (str,)},
     "docs": {"code_map": (str,)},
     "protected": {
@@ -267,7 +266,6 @@ EFFORT_LEVELS = ("low", "medium", "high", "xhigh", "max")
 DEFAULT_MODELS = {
     "TESTS": "sonnet",
     "IMPLEMENT": "sonnet",
-    "SIMPLIFY": "sonnet",
     "SPEC_UPDATE": "sonnet",
     "SUMMARY": "sonnet",
     "DOCS": "sonnet",
@@ -288,7 +286,6 @@ DEFAULT_MAX_TURNS = {
     "TESTS": 50,
     "TEST_REVIEW": 30,
     "IMPLEMENT": 80,
-    "SIMPLIFY": 40,
     "REVIEW": 40,
     "TRIAGE": 30,
     "DIAGNOSIS": 40,
@@ -307,7 +304,6 @@ DEFAULT_MAX_BUDGET_USD = {
     "TESTS": 2.0,
     "TEST_REVIEW": 1.5,
     "IMPLEMENT": 1.5,
-    "SIMPLIFY": 1.0,
     "REVIEW": 1.5,
     "TRIAGE": 1.5,
     "DIAGNOSIS": 2.0,
@@ -483,11 +479,6 @@ class Config:
     #: code failures, test writer for a weak diff-coverage / mutation score) before the human
     final_repair: bool = True
     risk: Risk = field(default_factory=Risk)
-    #: [simplify] enabled: after the last plan step and before the review one agent run
-    #: makes the task's diff smaller with the behaviour unchanged (simplify.py)
-    simplify_enabled: bool = True
-    #: [simplify] min_lines: no pass when the task added fewer source lines than this
-    simplify_min_lines: int = 10
     #: [checks] rules: the project's own rule commands (one string each), run as a check at
     #: every step gate and the final gate (rules.py); `{files}` = the task's changed files
     rule_commands: list[str] = field(default_factory=list)
@@ -652,7 +643,6 @@ class Config:
             "TESTS": [p.tests, p.out],
             "TEST_REVIEW": [p.out],
             "IMPLEMENT": [*src, p.out],
-            "SIMPLIFY": list(src),
             "REVIEW": [p.review_tests, p.out],
             "TRIAGE": [p.review_tests, p.out],
             "DIAGNOSIS": [p.out],
@@ -1002,11 +992,6 @@ def parse_config(root: pathlib.Path, data: dict[str, Any]) -> Config:
         setattr(cfg.risk, name, risk.get(name, getattr(cfg.risk, name)))
     if "never_auto" in risk:
         cfg.risk.never_auto = [_norm(x) for x in _str_list("[risk] never_auto", risk["never_auto"])]
-    simplify = data.get("simplify", {})
-    cfg.simplify_enabled = simplify.get("enabled", cfg.simplify_enabled)
-    cfg.simplify_min_lines = simplify.get("min_lines", cfg.simplify_min_lines)
-    if cfg.simplify_min_lines < 0:
-        raise ConfigError("[simplify] min_lines must be >= 0")
     checks = data.get("checks", {})
     cfg.rule_commands = [c.strip() for c in _str_list("[checks] rules", checks.get("rules", []))]
     if not all(cfg.rule_commands):

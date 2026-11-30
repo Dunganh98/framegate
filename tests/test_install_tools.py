@@ -144,13 +144,13 @@ def test_gate_tools_by_command() -> None:
 
 def test_python_requirements_before_and_after_the_config(demo_repo: DemoRepo) -> None:
     r = demo_repo
-    core = ["framegate", "pytest", "pytest_cov", "hypothesis", "diff_cover"]
+    core = ["framegate_pytest", "pytest", "pytest_cov", "hypothesis", "diff_cover"]
     # before framegate.toml exists: only what every Python project needs
     bare = get_adapter(parse_config(r.root, {"project": {"language": "python"}}))
     reqs = bare.tool_requirements()  # type: ignore[attr-defined]
     assert [x.module for x in reqs] == core
     src = framegate_source()
-    assert src is not None and reqs[0].pip == ("-e", str(src))  # the tests run from a checkout
+    assert src is not None and reqs[0].pip == (str(src / "pytest-plugin"),)  # from a checkout
     # with the config: the tools of the gate commands in use
     adapter = get_adapter(load_config(r.root))
     assert [x.module for x in adapter.tool_requirements()] == [*core, "ruff", "mypy"]  # type: ignore[attr-defined]
@@ -201,6 +201,6 @@ def test_doctor_names_the_missing_plugin(
     demo_repo: DemoRepo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     adapter = get_adapter(load_config(demo_repo.root))
-    monkeypatch.setattr(adapter, "_has_module", lambda module: module != "framegate")
+    monkeypatch.setattr(adapter, "_has_module", lambda module: "framegate" not in module)
     report = {name: (found, detail) for name, found, detail in adapter.tool_report()}
     assert report["framegate (pytest plugin: --req)"] == (False, "run: framegate install-tools")

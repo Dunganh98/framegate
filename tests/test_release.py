@@ -83,12 +83,11 @@ def test_marketplace_serves_the_plugin_from_this_repository() -> None:
 def test_project_gets_this_version_from_the_tag_without_a_checkout(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An installed CLI (no source tree) puts its own version into the project environment
-    from the release tag, never a same-named package from an index."""
-    assert framegate.release_requirement() == (
-        f"framegate @ git+{framegate.SOURCE_URL}@v{framegate.__version__}"
-    )
+    """An installed CLI (no source tree) puts the plugin package of its own version into the
+    project environment from the release tag, never a same-named package from an index."""
+    tag = f"git+{framegate.SOURCE_URL}@v{framegate.__version__}"
     adapter = get_adapter(parse_config(tmp_path, {"project": {"language": "python"}}))
     monkeypatch.setattr(python_adapter, "framegate_source", lambda: None)
     own = adapter.tool_requirements()[0]  # type: ignore[attr-defined]
-    assert own.module == "framegate" and own.pip == (framegate.release_requirement(),)
+    assert own.module == "framegate_pytest"
+    assert own.pip == (f"framegate-pytest @ {tag}#subdirectory=pytest-plugin",)

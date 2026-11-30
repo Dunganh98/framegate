@@ -26,6 +26,7 @@ def tree(root: pathlib.Path) -> pathlib.Path:
         "plugin/skills/setup/SKILL.md": "This plugin is version 1.2.3. Not 11.2.3 or 1.2.30.\n",
         "plugin/skills/status/SKILL.md": "no version here\n",
         "plugin/whats-new.json": NOTES,
+        "pytest-plugin/pyproject.toml": '[project]\nversion = "1.2.3"\n',
     }
     for rel, text in files.items():
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -45,6 +46,7 @@ def test_the_bump_replaces_the_version_where_it_is_named(tmp_path: pathlib.Path)
     assert "plugin/skills/status/SKILL.md" not in out
     assert list(json.loads(out["plugin/whats-new.json"])) == ["1.3.0", "1.2.3", "1.2.2"]
     assert tool.current_version(out["pyproject.toml"]) == "1.3.0"
+    assert out["pytest-plugin/pyproject.toml"] == '[project]\nversion = "1.3.0"\n'
 
 
 def test_a_file_that_lost_its_version_stops_the_bump(tmp_path: pathlib.Path) -> None:

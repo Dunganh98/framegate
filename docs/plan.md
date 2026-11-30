@@ -208,7 +208,7 @@ Checked against the code on 2026-11-30.
 | Retro panel (two reviewers and a synthesizer) | planned | One retro run today |
 | Risk rating on every final brief, logged next to the human's decision | built | Computed from the run's records |
 | Final gate passed without a person on low risk | built | Off by default. Once a project's track record is met the final brief offers `framegate auto on`; the owner decides. Strict limits, never-automatic paths (deploy / CI, schema, docs), `framegate stats --risk` as the evidence. No setting is loosened yet |
-| Simplify pass | built | One agent run before the review; kept only when every check stays green |
+| Less code at write time | built | A ladder in the implementer's coding guidelines, source code only, never tests; the reviewer's findings name delete, reuse or merge. The separate simplify pass is removed |
 | Fast lane | planned | |
 | Before-PR flow | partly | Publish and description built; rebase, re-check, CI rules and risk tier in the text are not |
 | Project's CI rules at the step gate | built | Rule commands as checks at step, fix and final gates; the rules as a generated block in the agents' tasks |
@@ -217,7 +217,8 @@ Checked against the code on 2026-11-30.
 | Security pass by trigger | planned | |
 | Check on the real system | partly | Project checks run after the final checks, never blocking; an optional smoke task at setup. No harness with recorded data |
 | Early stop on friction signals | partly | Diagnosis after repeated failure is built; scoring signals before that is not |
-| Replay: real commits as measured tasks | built | Python projects only |
+| Replay: real commits as measured tasks | built | Python projects only. A candidate set with at least 8 proving tests and 3 probes per candidate exists outside this repository |
+| A project keeps its own Python | built | Its environment gets the plugin package `framegate-pytest` (Python 3.8 or newer) only; framegate itself needs 3.12 |
 | Epics: one task split into sub-tasks run in parallel | planned | |
 | Presets | planned | |
 | Review panel with several lenses; parallel bug hunters with a vote | dropped | For now: the measured failures were not missed bugs |
@@ -229,8 +230,9 @@ Checked against the code on 2026-11-30.
 In order. Each item is adopted when its trigger is met, on its own branch, and checked on a real
 task or a replay round before the next one starts.
 
-**Next, in this order:** a new replay candidate set with many hidden tests and probes
-(section 7), then the decision graph per run (item 10), then items 5 and 6.
+**Next, in this order:** the decision graph per run (item 10), then items 5 and 6. The
+replay candidate set with many hidden tests and probes (section 7) is built; no round has
+run on it yet, so the first round is the baseline for item 10 and for item 3.
 
 **1. The quality half of the metric.** Built: the escaped-defect log, the tool-call log and the
 red tests per spec ID. *Left to do:* nothing; item 9 reads these logs.
@@ -244,15 +246,12 @@ logged ratings, the human's decisions and the escaped defects of past tasks supp
 person, and once the record is met the final brief offers `framegate auto on`.
 *Left to do:* loosen single settings when real tasks give the evidence.
 
-**3. Simplify pass.** One agent shrinks the task's diff with the tests unchanged, before the
-review. *Evidence:* the task's diff is often larger than the original author's (21 source lines
-against 6, 18 against 5). *Result so far:* six runs, no diff made smaller. *Candidate redesign,
-not decided:* less code at write time (the implementer takes the first that works: not needed
-at all, already in the code base, standard library, installed dependency, one clear line,
-minimum code); the pass becomes a review that lists numbered findings (delete, reuse, merge)
-with the lines each saves; the engine applies one finding at a time and keeps it only when the
-tests pass and the diff is smaller. The pass touches no test file, only files of the task's
-diff, and removes no error handling.
+**3. Less code.** Built: the implementer takes the first that works (not
+needed at all, already in the code base, standard library, installed dependency, one clear
+line, minimum code), and the reviewer lists delete, reuse and merge findings with the lines
+each saves. Tests are left out: fewer tests would mean missing cases. The separate pass that shrank the diff after the fact is removed: six runs, no
+diff made smaller. *Left to do:* measure the diff size against the original author's on the
+next replay round.
 
 **4. Mechanical work as commands, not model turns.** Setup becomes two commands: one installs,
 surveys and prints the confirmation table, one writes the files and runs the setup check. The

@@ -225,7 +225,7 @@ def test_install_tools_update_installs_the_stale_framegate_again(
 
     monkeypatch.setattr(pytools, "install", install)
     assert adapter.install_tools(False, lambda s: None, update=True) == 0
-    assert seen == {"update": ("framegate",), "dry": False}
+    assert seen == {"update": ("framegate_pytest",), "dry": False}
     # the version did not move: an error
     versions = iter([OTHER, OTHER, OTHER])
     lines: list[str] = []

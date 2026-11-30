@@ -14,7 +14,6 @@ probes/<name>/ next to the candidates file) must pass on both; its extra tests
 
 from __future__ import annotations
 
-import importlib.metadata
 import json
 import os
 import pathlib
@@ -29,6 +28,8 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from framegate import plugin_pkg
+from framegate.replay import tool_env
 from framegate.replay.candidates import Candidate
 from framegate.replay.guard import BLOCKED
 
@@ -237,7 +238,7 @@ def author_paths(
 def guard_hook(up: int) -> dict[str, Any]:
     """The replay guard (guard.py) as a PreToolUse hook: nothing outside the folder `up`
     levels above the project folder."""
-    hook = {"type": "command", "command": f"python -m framegate.replay.guard --up {up}"}
+    hook = {"type": "command", "command": f"{tool_env.GUARD} --up {up}"}
     tools = "Bash|PowerShell|Edit|Write|MultiEdit|NotebookEdit"
     return {"PreToolUse": [{"matcher": tools, "hooks": [hook]}]}
 
@@ -256,12 +257,12 @@ def check_guard(py: pathlib.Path, lay: Layout) -> None:
     """The driver's hook as Claude Code starts it, with the sandbox's python: it must let a
     write in the run folder through and block one outside. A hook that cannot start blocks
     nothing (Claude Code goes on after any exit code but 2)."""
-    # `python` as the hook finds it: the run puts py's folder first on PATH (run.run_env)
-    python = shutil.which("python", path=os.pathsep.join([str(py.parent), os.environ["PATH"]]))
+    # the guard as the hook finds it: the run puts the tool's folder on PATH (run.run_env)
+    python = shutil.which(tool_env.GUARD, path=tool_env.path(py, os.environ["PATH"]))
     for target, expected in ((lay.sandbox / "x.txt", 0), (lay.answer / "x.txt", 2)):
         call = {"tool_name": "Write", "tool_input": {"file_path": str(target)}}
         r = subprocess.run(
-            [python or "python", "-m", "framegate.replay.guard", "--up", "1"],
+            [python or tool_env.GUARD, "--up", "1"],
             input=json.dumps({**call, "cwd": str(lay.driver)}),
             capture_output=True,
             text=True,
@@ -270,7 +271,7 @@ def check_guard(py: pathlib.Path, lay: Layout) -> None:
         )
         if r.returncode != expected:
             raise ReplayError(
-                f"the replay guard (python -m framegate.replay.guard, python = {python}) gave exit "
+                f"the replay guard ({tool_env.GUARD}, found at {python}) gave exit "
                 f"{r.returncode} for a write to {target}, not {expected}: {r.stderr.strip()}"
             )
 
@@ -280,28 +281,9 @@ def venv_python(sandbox: pathlib.Path) -> pathlib.Path:
     return sandbox.joinpath(".venv", *sub)
 
 
-def framegate_source() -> str:
-    """What installs the framegate that is running: its checkout, where it was installed
-    from, or its release tag."""
-    import framegate
-    from framegate.preflight import SOURCE_URL
-
-    root = pathlib.Path(framegate.__file__).resolve().parents[2]
-    if (root / "pyproject.toml").is_file() and (root / "src" / "framegate").is_dir():
-        return str(root)
-    try:
-        origin = json.loads(
-            importlib.metadata.distribution("framegate").read_text("direct_url.json") or ""
-        )
-        vcs = origin.get("vcs_info")
-        return f"{vcs['vcs']}+{origin['url']}@{vcs['commit_id']}" if vcs else str(origin["url"])
-    except (importlib.metadata.PackageNotFoundError, ValueError, KeyError, AttributeError):
-        return f"git+{SOURCE_URL}@v{framegate.__version__}"
-
-
 def make_env(c: Candidate, sandbox: pathlib.Path) -> pathlib.Path:
-    """The sandbox's own .venv with the project, pytest and the running framegate (uv, else
-    venv + pip). Returns its python."""
+    """The sandbox's own .venv with the project, pytest and framegate's pytest plugin; the
+    running framegate gets an environment of its own beside it. Returns its python."""
     uv = shutil.which("uv")
     if c.python and not uv:
         raise ReplayError("`- python:` needs uv")
@@ -324,7 +306,9 @@ def make_env(c: Candidate, sandbox: pathlib.Path) -> pathlib.Path:
             commands.append([*pip, "-r", "requirements.txt"])
         if (sandbox / "pyproject.toml").is_file() or (sandbox / "setup.py").is_file():
             commands.append([*pip, "-e", "."])
-    for cmd in [*commands, [*pip, framegate_source(), "pytest"]]:
+    own = tool_env.source()
+    plugin = [*pip, plugin_pkg.from_source(own), "pytest"]
+    for cmd in [*commands, plugin, *tool_env.commands(sandbox, own)]:
         sh(cmd, sandbox)
     return py
 

@@ -15,7 +15,7 @@ the task's name; a task is a feature, a bug fix or a refactor.
 2. [Spec](#2-spec)
 3. [Tests](#3-tests)
 4. [Implementation and step gates](#4-implementation-and-step-gates)
-5. [Simplify pass](#5-simplify-pass)
+5. [Less code](#5-less-code)
 6. [Review](#6-review)
 7. [Final checks and repair](#7-final-checks-and-repair)
 8. [Docs](#8-docs)
@@ -185,7 +185,7 @@ reference file for file. `framegate port-stubs <f>` writes the stubs from the re
 the bodies removed (Python). The test writer carries the reference's tests over; the implementer
 changes only what "What may differ" lists; kept quirks are listed and get no finding. Step gates and
 the final checks report how far each target file is from its reference, never blocking. The size
-limit, the docstring check and the simplify pass leave ported files alone.
+limit and the docstring check leave ported files alone.
 Why: a diff between the two repositories should show only the listed differences. Every reworded
 line is one someone has to explain later.
 
@@ -344,19 +344,18 @@ approving answer left that digest unchanged, the item parks again at once and sa
 An answer with new information, or "redo anyway", always runs.
 Why: an approved fix nobody could apply would repeat the same failed attempts at full cost.
 
-## 5. Simplify pass
+## 5. Less code
 
-`simplify.py`, `roles/simplify.md`, `[simplify]`. After the last plan step and before the review,
-one agent run tries to make the task's diff smaller with the behaviour unchanged. It may touch only
-source files the task already changed; tests and spec stay frozen. Then the checks of a fix run plus
-coverage of the lines it wrote must pass. If so, the pass is its own commit. Anything else (a red
-check, a file outside the list, an interrupted run) drops its changes. It never parks and never
-asks. It does not run in a refactor, in a port, while parked or provisional work waits, or when the
-task added fewer source lines than `[simplify] min_lines`.
-Why: agent diffs are often larger than a person's for the same change, and a smaller diff is less to
-review and less to break. The pass is kept only when every check stays green, so it cannot cost
-correctness. The limit: it can only shrink what was written; it does not make the implementer write
-less.
+`templates/coding_guidelines.md`, `roles/review.md`. No pass of its own. The implementer's
+coding guidelines start with a ladder: before writing code take the
+first that does the job: no code, code the code base already has, the standard library, an
+installed dependency, one clear line, the least code. The reviewer checks the lines the task added
+against it and writes structure findings of three kinds (delete, reuse, merge) with the lines each
+saves; the implementer applies them with every test green, as every structure finding.
+Why: a pass that shrinks finished code changed nothing in six measured runs. Less code has to be
+written in the first place, and the review that already runs can say where it was not. Tests are
+left out: a test writer told to write less would drop cases. An
+`[simplify]` section in an older `framegate.toml` is read and has no effect.
 
 ## 6. Review
 
@@ -586,6 +585,13 @@ over the limit, final checks that had failed at approval, tests red before the t
 to open follow-up lists. Later specs see the entries on their files; a spec that does one says
 `Resolves:` and the task's end removes it.
 Why: every "later" stays visible, and no gate asks the same thing in the next task.
+
+**The project's Python** (`plugin_pkg.py`, `pytest-plugin/`). framegate runs in its own environment
+(Python 3.12 or newer). A Python project's environment gets one thing from it: the pytest plugin, as
+the package `framegate-pytest` (Python 3.8 or newer), installed by `framegate install-tools` and kept
+at the tool's version. An environment that still holds the whole `framegate` package from an older
+version gets the plugin package and loses the other on the next update.
+Why: a project keeps the Python it runs on; only framegate's own code needs a new one.
 
 **Tool calls and red tests** (`tool_calls.py`, `red_ids.py`). Every agent run logs its tool calls:
 counts per tool and the failed ones in its event, one row per call in `out/<f>/tool_calls.jsonl`.

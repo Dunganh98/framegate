@@ -21,7 +21,7 @@ from typing import Any
 from framegate import procs
 from framegate.config import ConfigError, load_config
 from framegate.detached import ENV as DETACH_ENV
-from framegate.replay import MAX_HOURS, MAX_USD
+from framegate.replay import MAX_HOURS, MAX_USD, tool_env
 from framegate.replay import limit as limits
 from framegate.replay import score as scoring
 from framegate.replay.candidates import TEMPLATE, Candidate, CandidatesError, parse
@@ -91,8 +91,8 @@ def run_env(lay: Layout) -> dict[str, str]:
     env = dict(os.environ, FRAMEGATE_UPDATE_CHECK="0", CLAUDE_CODE_DISABLE_AUTO_MEMORY="1")
     env[DETACH_ENV] = "1"
     env.pop("FRAMEGATE_AGENT", None)
-    bin_dir = pathlib.Path(read_json(lay.run / "run.json")["python"]).parent
-    env["PATH"] = str(bin_dir) + os.pathsep + env.get("PATH", "")
+    py = pathlib.Path(read_json(lay.run / "run.json")["python"])
+    env["PATH"] = tool_env.path(py, env.get("PATH", ""))
     return env
 
 
@@ -189,7 +189,7 @@ def claude_driver(lay: Layout, c: Candidate, caps: Caps, src: pathlib.Path) -> d
 
 def retro(lay: Layout) -> str:
     """`framegate retro <name>` for a run that did not reach DONE, if this framegate has it."""
-    py = read_json(lay.run / "run.json")["python"]
+    py = tool_env.python(pathlib.Path(read_json(lay.run / "run.json")["python"]))
     try:
         r = subprocess.run(
             [py, "-m", "framegate", "retro", lay.name],

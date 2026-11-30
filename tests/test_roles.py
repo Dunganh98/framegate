@@ -38,7 +38,9 @@ def test_spec_updater_keeps_ids_and_marks_changes() -> None:
         assert name in text
 
 
-def test_the_spec_is_followed_and_the_guidelines_are_in_both_roles(tmp_path: pathlib.Path) -> None:
+def test_the_spec_is_followed_and_the_guidelines_are_in_both_roles(
+    tmp_path: pathlib.Path,
+) -> None:
     tests = package_text("roles", "tests.md")
     assert "only for a contradiction inside the spec" in tests
     assert "first make it fail" in tests
@@ -47,7 +49,7 @@ def test_the_spec_is_followed_and_the_guidelines_are_in_both_roles(tmp_path: pat
     assert "a subclass, an object that" in review
     guide = package_text("templates", "coding_guidelines.md")
     rules = [line[2:] for line in guide.splitlines() if line.startswith("- ")]
-    assert len(rules) == 5 and len(guide.splitlines()) <= 15
+    assert len(rules) == 6 and len(guide.splitlines()) <= 15
     orch = Orchestrator(parse_config(tmp_path, {}))
     for role in ("implement", "review"):
         assert not any(rule in package_text("roles", f"{role}.md") for rule in rules), role
