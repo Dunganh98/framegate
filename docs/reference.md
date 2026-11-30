@@ -546,6 +546,10 @@ the rating is only shown. With `"auto"` a task rated low, with every check measu
 a stop, but only once the project's track record allows it: enough past low-rated gates a person
 approved as they stood, none answered with changes, no escaped defect on a low-rated task. The brief
 and the summary then say in their first line that no person approved. Nothing is pushed.
+The switch (`auto_final.py`; `framegate auto [on|off]`): when a gate is rated low, the record is
+met and the key is not set, the final brief names both commands. `on` is refused while a task is
+in progress; either one writes the key, so the offer does not return. Without a word the command
+prints the state and what the record still needs, as `framegate stats --risk` does.
 Why: the rating has to agree with the owner's own decisions before it replaces them. The spec gate
 is never automated.
 
@@ -582,6 +586,13 @@ over the limit, final checks that had failed at approval, tests red before the t
 to open follow-up lists. Later specs see the entries on their files; a spec that does one says
 `Resolves:` and the task's end removes it.
 Why: every "later" stays visible, and no gate asks the same thing in the next task.
+
+**Tool calls and red tests** (`tool_calls.py`, `red_ids.py`). Every agent run logs its tool calls:
+counts per tool and the failed ones in its event, one row per call in `out/<f>/tool_calls.jsonl`.
+Every step and final gate logs its failing tests per spec ID; tests red before the task, contested
+or waiting for a later step are left out. `framegate stats <f>` and the retro input show both.
+Why: the same IDs failing across attempts, or an agent fighting its tools, is friction that cost
+alone does not show.
 
 **Stats** (`stats.py`, `risk_review.py`; `framegate stats [<f>] [--risk]`). Read from the event log,
 no agents: per task cost, agent and check time, final-gate rounds, questions, assumptions, risk and
