@@ -192,7 +192,7 @@ def test_wsl_requirements_and_stamp(tmp_path: pathlib.Path) -> None:
     assert "attrs" in reqs and "mutmut>=3" in reqs and "pytest" in reqs
     assert "framegate==0.1.0" not in reqs  # replaced by this source tree (tests run from one)
     checkout = pathlib.Path(__file__).resolve().parents[1].name  # whatever the clone is called
-    assert any(r.startswith("/mnt/") and r.endswith("/" + checkout) for r in reqs)
+    assert any(r.startswith("/mnt/") and r.endswith(f"/{checkout}/pytest-plugin") for r in reqs)
     assert files == []
     _, _, same = a._wsl_requirements(lambda p: wsl.fallback_path(p))
     assert same == stamp
