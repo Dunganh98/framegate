@@ -3970,13 +3970,9 @@ class Orchestrator:
         save_progress(self.cfg, feature, prog)
         if ok:
             head = git(self.cfg, "rev-parse", "HEAD").strip()
-            log_event(
-                self.cfg,
-                feature,
-                "structure_fixed",
-                findings=findings,
-                commits=git(self.cfg, "rev-list", f"{base}..{head}").split(),
-            )
+            commits = git(self.cfg, "rev-list", f"{base}..{head}").split()
+            kind = "structure_fixed" if commits else "structure_not_applied"
+            log_event(self.cfg, feature, kind, findings=findings, commits=commits)
 
     def note_file_sizes(self, feature: str, prog: dict[str, Any]) -> None:
         """Every source file over [gates] max_file_lines that this feature made longer (the

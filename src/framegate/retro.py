@@ -185,6 +185,7 @@ def same_question(new: str, old: str) -> bool:
 #: (seen live: the test writer asked about the same carried-over test twice, in other words;
 #: the 80% rule let it through)
 REWORDED_SHARE = 0.5
+_ENDS = {"structure_fixed": "done", "structure_not_applied": "not applied, nothing committed"}
 _FILE_SUFFIX = r"\.(?:py|cs|js|ts|go|rs)"
 _TEST_REF = re.compile(rf"[\w./\\-]+{_FILE_SUFFIX}\b|\b(?:test_\w+|\w+_test|Test[A-Z]\w+)\b")
 
@@ -302,11 +303,11 @@ def _structure_fix(later: list[dict[str, Any]]) -> str:
     findings of the review together)."""
     runs = gates = failed = 0
     agent = checks = cost = 0.0
-    done = None
+    state = "not finished"
     for e in later:
         kind = e.get("kind")
-        if kind == "structure_fixed":
-            done = True
+        if kind in _ENDS:
+            state = _ENDS[str(kind)]
             break
         if kind in ("structure_findings", "final_gates"):
             break
@@ -321,10 +322,9 @@ def _structure_fix(later: list[dict[str, Any]]) -> str:
             failed += 0 if e.get("passed") else 1
             checks += float(e.get("seconds") or 0)
         elif kind == "parked":
-            done = False
+            state = "parked"
     if not runs:
         return "(not started)"
-    state = "done" if done else "parked" if done is False else "not finished"
     return (
         f"{state}, together with the other findings of this review: {runs} implementer "
         f"run(s) ({round(agent)} s, ${cost:.2f}), {gates} gate run(s) ({round(checks)} s, "

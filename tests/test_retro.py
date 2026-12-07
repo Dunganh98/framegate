@@ -343,6 +343,8 @@ def test_structure_findings_are_items_with_the_cost_of_their_fix() -> None:
     assert missing_ids("S1 cost a fix run", ri.ids) == ["S2", "F1"]
     open_ = build("f", events[:1])
     assert "Fix: (not started)" in open_.text
+    dropped = build("f", [*events[:5], {"kind": "structure_not_applied", "findings": [long]}])
+    assert "Fix: not applied, nothing committed, together with the other" in dropped.text
 
 
 def test_the_chat_notes_reach_the_retro_as_a_bounded_digest() -> None:

@@ -149,7 +149,9 @@ def test_structure_findings_are_applied_before_the_final_gates(demo_repo: DemoRe
     assert "- src/demo/__init__.py: add() and neg() are two concepts -> one file each" in task
     assert "## Conventions" in task  # the implementer gets the conventions brief
     kinds = [e["kind"] for e in r.events()]
-    assert kinds.index("structure_fixed") < kinds.index("final_gates")
+    # the scripted run changes no file: nothing committed, so nothing recorded as fixed
+    assert kinds.index("structure_not_applied") < kinds.index("final_gates")
+    assert "structure_fixed" not in kinds
     prog = r.progress()
     assert "structure_findings" not in prog and not prog.get("parked")
     log = (r.root / "out/demo/progress.log").read_text(encoding="utf-8")

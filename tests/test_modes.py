@@ -255,6 +255,7 @@ def test_runs_after_the_review_are_checked_with_the_features_tests(
     ids = ["DEMO-E-001", "DEMO-R-001"]
     orch.fix_structure("demo", {"phase": "REVIEW", "structure_findings": ["split x"]})
     assert seen[-1][:2] == (ids, "fix")
+    assert r.events()[-1]["kind"] == "structure_not_applied"  # the run committed nothing
     assert "Check with: python -m pytest -q --req DEMO-E-001,DEMO-R-001\n" in seen[-1][2]
     orch.fix_findings("demo", {"phase": "REVIEW", "valid_findings": ["t"]})
     assert seen[-1][:2] == (ids, "fix")
