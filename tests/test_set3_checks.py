@@ -2,15 +2,16 @@ from __future__ import annotations
 
 import pathlib
 
-from conftest import DemoRepo
-from framegate import doc_proposals
-from framegate.checks import spec_lint, spec_rows
+from conftest import DemoRepo, git, init_git
+from framegate import doc_proposals, state
+from framegate.checks import plan_rewords, spec_lint, spec_rows
 from framegate.config import load_config
 from framegate.orchestrator import package_text
 from framegate.replay import run
 from framegate.replay.candidates import Candidate
 from framegate.replay.sandbox import Layout
 from framegate.retro import build
+from test_checks import adapter_for, write
 
 HEAD = "| Member | Parameter | Valid domain | Outside the domain (null, undefined enum) | Copy |"
 ROWS = [
@@ -92,3 +93,42 @@ def test_a_run_proposal_takes_the_spec_answer_for_the_same_place(demo_repo: Demo
         "cs/design.md, §9 flags: to": "",
         "cs/arch.md, Kafka message ": "apply",
     }
+
+
+WORKFLOW = """\
+X = 1
+# Phase 5's composite message can carry
+# every analytic at once.
+Y = 2
+# Composite message of the loop.
+Z = 3
+"""
+REWORD = (
+    "## Step 1: wire\n"
+    'Reword: `src/pkg/w.py:5` (names two parts) and the comment above ("composite message can '
+    'carry every analytic at once", "Composite message of the loop").\n'
+)
+
+
+def test_a_quoted_text_of_a_reword_line_names_its_lines(tmp_path: pathlib.Path) -> None:
+    assert plan_rewords.phrases(REWORD)[0][0] == "src/pkg/w.py"
+    assert plan_rewords.located(WORKFLOW, "composite message can carry every analytic at once") == (
+        2,
+        3,
+    )
+    assert plan_rewords.located("a b c d\n# a b c d\n", "a b c d") is None  # twice: not told apart
+    init_git(tmp_path)
+    write(tmp_path, "specs/f/plan.md", "# Plan\n\n" + REWORD)
+    write(tmp_path, "src/pkg/w.py", WORKFLOW)
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "spec")
+    a = adapter_for(tmp_path, {"protected": {"paths": []}})
+    state.set_marker(a.cfg, "spec-approved/f")
+    write(tmp_path, "src/pkg/w.py", WORKFLOW.replace("of the loop", "of the hourly loop"))
+    res = plan_rewords.check(a, "f", [1])
+    assert res.status == "FAIL" and res.summary == "1/2 range(s) touched"  # line 5 holds its text
+    assert "REWORD NOT DONE: src/pkg/w.py:2-3 (plan step 1): the lines are" in res.output
+    write(
+        tmp_path, "src/pkg/w.py", WORKFLOW.replace("every analytic", "all").replace("of the", "of")
+    )
+    assert plan_rewords.check(a, "f", [1]).status == "PASS"
