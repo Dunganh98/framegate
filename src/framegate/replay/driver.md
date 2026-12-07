@@ -13,7 +13,8 @@ solve the task, you do not judge the result.
   If `facts.md` is there too, it holds what the user knows beyond the task text, one fact per
   line: `- F1 [topic words]: the fact`. The chat must never see the file, only single facts,
   by the answer policy.
-- `python` and `framegate` on your PATH are the sandbox's. Check once with
+- `python` on your PATH is the sandbox's (the project's environment; it has no framegate).
+  `framegate` and `framegate-replay-chat` on your PATH are the replay's own. Check once with
   `python -c "import sys; print(sys.executable)"` and log the answer.
 - Every `framegate` and `git` command of yours runs in the sandbox, not in your folder.
 
@@ -34,10 +35,10 @@ solve the task, you do not judge the result.
 The chat is a headless Claude Code session in the sandbox. One user message is two calls, from
 your folder:
 
-    python -m framegate.replay.chat "<message>" [--resume <session id>]
-    python -m framegate.replay.chat --file task.md --resume <session id>
-    python -m framegate.replay.chat "<a line of your own>" --file task.md
-    python -m framegate.replay.chat --wait
+    framegate-replay-chat "<message>" [--resume <session id>]
+    framegate-replay-chat --file task.md --resume <session id>
+    framegate-replay-chat "<a line of your own>" --file task.md
+    framegate-replay-chat --wait
 
 - The first call starts the chat as a process of its own and returns at once. The chat goes on
   whatever happens to your tool call; a time limit of yours cannot cut it.
@@ -68,7 +69,7 @@ your folder:
    about it.
 2. **Start the task.** New session, two messages, as a user with the task text at hand:
    - first the task text, with one line of yours in front (no `--resume`):
-     `python -m framegate.replay.chat "My task, which I start with my next message. Do nothing yet; reply only: ok" --file task.md`
+     `framegate-replay-chat "My task, which I start with my next message. Do nothing yet; reply only: ok" --file task.md`
    - then, in that session, `/framegate:{{kind}} {{slug}}` and nothing else (the skill takes
      the name only).
 

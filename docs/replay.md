@@ -110,8 +110,8 @@ A file with a mistake is refused with the line and what is wrong.
    what the fact says, verbatim and never unasked; else the recommended or default option by
    its letter; for an item that says "No default: choose." the option that changes the code
    (a repair objection) or redoes the work (nothing built). It never publishes, pushes, opens
-   a pull request or cleans up. Each chat message runs as a process of its own (`python -m
-   framegate.replay.chat`, the answer with `--wait`), and `framegate run` starts itself
+   a pull request or cleans up. Each chat message runs as a process of its own (`framegate-replay-chat`,
+   the answer with `--wait`), and `framegate run` starts itself
    detached (`FRAMEGATE_DETACH_RUN=1`), so neither a time limit of the driver's tools nor the
    chat's next turn can cut a run.
 4. **Caps.** 25 USD (engine and chat) and 3 hours per candidate; time spent waiting for the

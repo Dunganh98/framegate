@@ -1,9 +1,9 @@
 """One chat message of a replay run, sent by the driver from its folder:
 
-  python -m framegate.replay.chat "<message>" [--resume ID] [--allow PATTERN ...]
-  python -m framegate.replay.chat --file task.md --resume ID
-  python -m framegate.replay.chat "<a line of your own>" --file task.md
-  python -m framegate.replay.chat --wait [SECONDS]
+  framegate-replay-chat "<message>" [--resume ID] [--allow PATTERN ...]
+  framegate-replay-chat --file task.md --resume ID
+  framegate-replay-chat "<a line of your own>" --file task.md
+  framegate-replay-chat --wait [SECONDS]
 
 Sending starts headless Claude Code in ../sandbox as a process of its own and returns at once:
 the call goes on when the driver's tool call is cut at its time limit (seen: a call cut after
@@ -91,13 +91,13 @@ def detach(cmd: Sequence[str]) -> int:
 def send(argv: Sequence[str], folder: pathlib.Path) -> int:
     pending = running(folder)
     if pending and procs.pid_alive(read_pid(pending.with_suffix(".pid"))):
-        print(f"{pending.name} is still running: python -m framegate.replay.chat --wait")
+        print(f"{pending.name} is still running: framegate-replay-chat --wait")
         return 2
     claude_exe()  # fail here, not in the detached call
     turn = next_turn(folder)
     pid = detach([sys.executable, "-m", "framegate.replay.chat", *argv, "--turn", turn.name])
     turn.with_suffix(".pid").write_text(str(pid), encoding="utf-8")
-    print(f"{turn.name} started. Its answer: python -m framegate.replay.chat --wait")
+    print(f"{turn.name} started. Its answer: framegate-replay-chat --wait")
     return 0
 
 
@@ -156,7 +156,7 @@ def wait(folder: pathlib.Path, seconds: float, poll: float = 2.0) -> int:
             print(f"{turn.name}: the call ended without an answer. Send the message again.")
             return 1
         if time.monotonic() >= end:
-            print(f"{turn.name} is still running: python -m framegate.replay.chat --wait")
+            print(f"{turn.name} is still running: framegate-replay-chat --wait")
             return STILL_RUNNING
         time.sleep(poll)
     return show(turn)
@@ -164,7 +164,7 @@ def wait(folder: pathlib.Path, seconds: float, poll: float = 2.0) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
-    ap = argparse.ArgumentParser(prog="python -m framegate.replay.chat")
+    ap = argparse.ArgumentParser(prog="framegate-replay-chat")
     ap.add_argument("message", nargs="?")
     ap.add_argument("--file", help="send this file's text (after the message, if both)")
     ap.add_argument("--resume", default="", help="session id of the conversation")

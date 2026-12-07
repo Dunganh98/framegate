@@ -5,7 +5,7 @@ candidates.py  the candidates file
 sandbox.py     the run folder: cut clone, hidden answer, environment, the mechanical check
 score.py       hidden tests and probes against the result, the scorecard, the results tables
 run.py         the driver agent, the caps, the scheduler, the command
-chat.py        one chat message of the driver (`python -m framegate.replay.chat`)
+chat.py        one chat message of the driver (`framegate-replay-chat`)
 driver.md      the driver's instructions
 """
 
