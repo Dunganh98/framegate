@@ -401,3 +401,34 @@ def test_a_refusal_needs_a_source(demo_repo: DemoRepo) -> None:
         assert spec_rows.refusal_source_problems(cfg, "demo") == []
         errors = [t for t in spec_lint.tables(text) if t.section == "Error handling"]
         assert errors and errors[0].column("source") == 3
+
+
+DOMAIN = """\
+# Design
+
+## Input domain and copy semantics
+| Member | Parameter | Valid domain | Outside the domain (NaN, null, undefined enum, ...) | Copy |
+|---|---|---|---|---|
+| `build` | `risk` | `None` or a result | an unknown status is an error; an `ok` result with a `None` field is undefined and untested | new dict |
+| `Field` | `flag` | `bool` | not validated (undefined; cannot occur: every caller passes a literal) | n/a |
+| `build` | `name` | a str | `"undefined"` is a legal name | n/a |
+"""  # noqa: E501
+
+
+def test_an_input_the_design_leaves_open_must_say_why_it_cannot_occur(
+    demo_repo: DemoRepo,
+) -> None:
+    r = demo_repo
+    cfg = load_config(r.root)
+    (r.root / "specs/demo/design.md").write_text(DOMAIN, encoding="utf-8")
+    found = spec_rows.undefined_input_problems(cfg, "demo")
+    assert len(found) == 1 and set(found) <= set(spec_lint.problems(cfg, "demo")), found
+    assert found[0].startswith(
+        "design.md, Input domain and copy semantics, build.risk: "
+        '"an `ok` result with a `None` field is undefined and untested" leaves an input open'
+    )
+    assert found[0].endswith("it is a question to the user first")
+    for mode in ("_template", "_template_bugfix", "_template_refactor"):
+        text = package_text("templates", "specs", mode, "design.md")
+        (r.root / "specs/demo/design.md").write_text(text, encoding="utf-8")
+        assert spec_rows.undefined_input_problems(cfg, "demo") == []

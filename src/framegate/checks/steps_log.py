@@ -1,7 +1,8 @@
 """Step and fix gates: the implementer's notes (out/<f>/steps.md) against the spec.
 
 - An `ASSUMPTION` whose words are a spec row's words (at least OVERLAP of them, of
-  MIN_WORDS or more) is no assumption: the spec states it.
+  MIN_WORDS or more), or whose source is the task's own requirements.md or design.md, is
+  no assumption: the spec states it.
 - A `RULED OUT: H<n>` / `ROOT CAUSE: H<n>` line of a bug fix that names the file or the
   function of another suspected cause and not its own, or a number the spec does not have.
 
@@ -24,6 +25,7 @@ NAME = "step notes match the spec"
 OVERLAP = (4, 5)
 MIN_WORDS = 6
 _LABEL = re.compile(r"^\W*(H\d+)\b")
+_SPEC_SOURCE = re.compile(r"\(source:\s*task\b[^)]*?\b((?:requirements|design)\.md)", re.I)
 UNLOGGED = (
     "{where}: no decision is logged. Add a line per decision the spec does not state "
     '(`- <KIND> [<spec ID>]: ...`), or the line "Decisions: none".'
@@ -64,9 +66,12 @@ def assumption_problems(cfg: Config, spec: str, notes: str) -> list[str]:
     out = []
     for a in parse_assumptions(notes):
         said = _words(a.text)
-        if len(said) < MIN_WORDS:
-            continue
-        hit = next((i for i, w in rows.items() if den * len(said & w) >= num * len(said)), None)
+        cited = _SPEC_SOURCE.search(a.text)
+        hit = cited.group(1) if cited else None
+        if not hit and len(said) >= MIN_WORDS:
+            hit = next(
+                (i for i, w in rows.items() if den * len(said & w) >= num * len(said)), None
+            )
         if hit:
             out.append(
                 f"ASSUMPTION [{a.spec_id}] '{a.text[:80]}': the spec states this in {hit}. "

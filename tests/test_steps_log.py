@@ -67,3 +67,22 @@ def test_a_restated_spec_row_and_swapped_cause_numbers_fail(tmp_path: pathlib.Pa
     res = steps_log.check(adapter, "f")
     assert res.status == "FAIL" and res.summary == "1"
     assert res.output.splitlines()[1].startswith("  Step 2 — exit: no decision is logged.")
+
+
+def test_a_bulleted_none_line_passes_and_an_assumption_sourced_in_the_spec_fails(
+    tmp_path: pathlib.Path,
+) -> None:
+    write(tmp_path, "specs/f/requirements.md", SPEC)
+    adapter = adapter_for(tmp_path)
+    write(tmp_path, "out/f/steps.md", "## Step 1 — validate\nBuilt it.\n- Decisions: none\n")
+    assert steps_log.check(adapter, "f").status == "PASS"
+    note = (
+        "## Step 1 — validate\n"
+        "- ASSUMPTION [FR-R-001]: the first bad item is named (source: task design.md Fix)\n"
+        "- ASSUMPTION [FR-R-001]: items are trimmed (source: task tests/test_a.py:3)\n"
+    )
+    write(tmp_path, "out/f/steps.md", note)
+    res = steps_log.check(adapter, "f")
+    assert res.status == "FAIL" and res.summary == "1"
+    assert "'the first bad item is named" in res.output
+    assert "the spec states this in design.md" in res.output
