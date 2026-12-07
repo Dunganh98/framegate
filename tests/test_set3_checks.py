@@ -3,6 +3,7 @@ from __future__ import annotations
 import pathlib
 
 from conftest import DemoRepo
+from framegate import doc_proposals
 from framegate.checks import spec_lint, spec_rows
 from framegate.config import load_config
 from framegate.orchestrator import package_text
@@ -60,3 +61,34 @@ def test_the_driver_calls_the_chat_as_a_command_of_the_replay(tmp_path: pathlib.
     project = (pathlib.Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8")
     assert 'framegate-replay-chat = "framegate.replay.chat:main"' in project
     assert "framegate-replay-chat --wait" in text and "python -m framegate" not in text
+
+
+def test_a_run_proposal_takes_the_spec_answer_for_the_same_place(demo_repo: DemoRepo) -> None:
+    r = demo_repo
+    cfg = load_config(r.root)
+    spec = r.root / "specs/demo/requirements.md"
+    said = (
+        "- docs/design.md, the `lock` row of the §7 table (about line 456): today: old -> "
+        "proposed: new (why) [answered: later]\n"
+        "- docs/arch.md, Kafka message section: add the three new names [answered: apply]\n"
+    )
+    old = spec.read_text(encoding="utf-8")
+    spec.write_text(f"{old}\n## Proposed doc updates\n{said}", encoding="utf-8")
+    run = r.root / doc_proposals.run_file(cfg, "demo")
+    run.parent.mkdir(parents=True, exist_ok=True)
+    lines = [
+        "- docs/design.md, §7 table, `lock` row (line 456): today: old -> code now: epoch",
+        "- docs/design.md, §7 exit codes: today: a -> proposed: b (new)",
+        "- docs/design.md, §9 flags: today: a -> proposed: c (new)",
+        "- docs/arch.md, Kafka message section: today: no names -> proposed: the names (spec)",
+    ]
+    run.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    found = {
+        p.text[2:28]: p.answer for p in doc_proposals.proposals(cfg, "demo") if p.origin == "run"
+    }
+    assert found == {
+        "cs/design.md, §7 table, `l": "later",
+        "cs/design.md, §7 exit code": "later",
+        "cs/design.md, §9 flags: to": "",
+        "cs/arch.md, Kafka message ": "apply",
+    }
