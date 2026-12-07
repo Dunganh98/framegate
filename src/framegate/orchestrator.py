@@ -42,6 +42,7 @@ from framegate import (
     defects,
     deferred,
     description,
+    dismissed,
     doc_proposals,
     env_gaps,
     followup,
@@ -441,6 +442,7 @@ REPAIR_REVIEW = (
     "## The repair diff\n"
 )
 REPAIR_WHO = "repair review"
+ALWAYS_ASKED = (GATES_WHO, doc_proposals.WHO, REPAIR_WHO, dismissed.WHO)
 REPAIR_FILE = "repair_review.md"
 #: the question of an objection that stands after the one retry: the owner must choose
 REPAIR_ASK = (
@@ -3469,7 +3471,8 @@ class Orchestrator:
                 r["verdict"] = "DEFERRED"
                 r["reason"] = f"{r['reason']}; only IDs of a parked step: fixed with its redo"
         remaining = [t for t in remaining if t not in deferred]
-        log_event(self.cfg, feature, "triage", findings=records, remaining=remaining)
+        asked = dismissed.ask(self.fdir(feature), records)
+        log_event(self.cfg, feature, "triage", findings=records, remaining=remaining, asked=asked)
         valid = sum(1 for r in records if r["verdict"] == "VALID")
         self.progress(
             feature,
@@ -4192,7 +4195,7 @@ class Orchestrator:
         tool = {
             i
             for i, item in enumerate(self.final_items(feature, prog), 1)
-            if item.startswith((f"[{GATES_WHO}] ", f"[{doc_proposals.WHO}] ", f"[{REPAIR_WHO}] "))
+            if item.startswith(tuple(f"[{w}] " for w in ALWAYS_ASKED))
         }
         return set(range(1, n + 1)) | tool
 

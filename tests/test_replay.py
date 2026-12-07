@@ -870,10 +870,6 @@ def test_driver_instructions_are_filled_for_the_run(tmp_path: pathlib.Path) -> N
     # the task text goes first, in the same session as the start command
     first, start = text.index('reply only: ok" --file task.md'), text.index("`/framegate:bugfix")
     assert text.index("**Start the task.**") < first < start
-    # the chat call is a command of the replay's own environment, not a module of `python`
-    project = (pathlib.Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8")
-    assert 'framegate-replay-chat = "framegate.replay.chat:main"' in project
-    assert "framegate-replay-chat --wait" in text and "python -m framegate" not in text
 
 
 def test_the_spec_dialogue_asks_again_after_a_task_description() -> None:

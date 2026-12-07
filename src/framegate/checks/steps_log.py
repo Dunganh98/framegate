@@ -69,9 +69,7 @@ def assumption_problems(cfg: Config, spec: str, notes: str) -> list[str]:
         cited = _SPEC_SOURCE.search(a.text)
         hit = cited.group(1) if cited else None
         if not hit and len(said) >= MIN_WORDS:
-            hit = next(
-                (i for i, w in rows.items() if den * len(said & w) >= num * len(said)), None
-            )
+            hit = next((i for i, w in rows.items() if den * len(said & w) >= num * len(said)), None)
         if hit:
             out.append(
                 f"ASSUMPTION [{a.spec_id}] '{a.text[:80]}': the spec states this in {hit}. "
