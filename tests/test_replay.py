@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 
 from framegate import cli
-from framegate.replay import chat, guard, run, sandbox, score
+from framegate.replay import chat, guard, reuse, run, sandbox, score
 from framegate.replay import limit as limits
 from framegate.replay.candidates import Candidate, CandidatesError, parse
 from framegate.replay.sandbox import Layout, ReplayError, build, read_json, write_json
@@ -180,6 +180,67 @@ def test_sandbox_holds_the_parent_and_hides_the_answer(repo: dict[str, Any], bui
     ex = read_json(built.answer / "exercise.json")  # the tests that prove the task
     assert ex["proving"] == ["tests.test_calc::test_sub"]
     assert ex["base_pass"] == ["tests.test_calc::test_add"]
+
+
+def test_reuse_setup_brings_the_setup_commit_and_nothing_a_run_wrote(
+    repo: dict[str, Any], tmp_path: pathlib.Path
+) -> None:
+    c = Candidate("sub", str(repo["root"]), repo["target"][:8], "feature")
+    old, new = Layout(tmp_path / "old", "sub"), Layout(tmp_path / "new", "sub")
+    build(c, old, repo["root"], this_python)
+    build(c, new, repo["root"], this_python)
+    assert reuse.apply(new, tmp_path / "none") == f"no run of it in {tmp_path / 'none'}"
+    assert reuse.apply(new, old.out) == "that run has no setup commit on the same parent"
+
+    for path, text in (("framegate.toml", "[project]\n"), ("specs/_template/plan.md", "plan\n")):
+        (old.sandbox / path).parent.mkdir(parents=True, exist_ok=True)
+        (old.sandbox / path).write_text(text, encoding="utf-8")
+    git(old.sandbox, "add", "-A")
+    git(old.sandbox, "commit", "-q", "-m", "framegate: setup")
+    (old.sandbox / "specs" / "sub").mkdir()
+    (old.sandbox / "specs" / "sub" / "plan.md").write_text("learned\n", encoding="utf-8")
+    (old.sandbox / "framegate.toml").write_text("[project]\n# later\n", encoding="utf-8")
+    git(old.sandbox, "add", "-A")
+    git(old.sandbox, "commit", "-q", "-m", "sub: spec approved")
+
+    (new.driver / "setup.txt").write_text("/framegate:setup mutation off\n", encoding="utf-8")
+    assert reuse.apply(new, old.out) == "the setup text differs from that run's"
+    (new.driver / "setup.txt").write_text("/framegate:setup\n", encoding="utf-8")
+    assert reuse.apply(new, old.out) == ""
+
+    assert git(new.sandbox, "log", "-1", "--format=%s") == "framegate: setup"
+    assert git(new.sandbox, "status", "--short") == ""
+    assert (new.sandbox / "framegate.toml").read_text(encoding="utf-8") == "[project]\n"
+    assert (new.sandbox / "specs" / "_template" / "plan.md").is_file()
+    assert not (new.sandbox / "specs" / "sub").exists()
+    assert read_json(new.run / "run.json")[reuse.KEY] == str(old.out)
+    text = run.instructions(new, c, run.Caps(), repo["root"])
+    assert "The setup is done already" in text and "{{" not in text
+    for path in ("out/x.json", "specs/sub/plan.md", ".framegate/deferred.md", "metrics/a.csv"):
+        assert reuse.learned(path), path
+    for path in ("framegate.toml", ".framegate/project.md", "specs/_template/plan.md"):
+        assert not reuse.learned(path), path
+
+
+def test_a_reused_setup_that_does_not_work_drops_the_candidate(
+    tmp_path: pathlib.Path,
+    fake_runs: tuple[run.Options, list[str]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    opts, driven = fake_runs
+    opts.earlier = tmp_path / "old"
+    said: list[str] = []
+    opts.echo = said.append
+
+    def broken(lay: Layout) -> None:
+        raise ReplayError("the reused setup does not work here (framegate doctor): NOT READY")
+
+    opts.ready = broken
+    monkeypatch.setattr(reuse, "apply", lambda lay, old: "" if lay.name == "one" else "no run")
+    rows = run.run_all(candidates(tmp_path, "one", "two"), opts)
+
+    assert [r["status"] for r in rows] == ["dropped", "scored"] and driven == ["two"]
+    assert "[two] setup not reused (no run): the setup runs" in said
 
 
 def test_rmtree_removes_paths_over_260_characters(tmp_path: pathlib.Path) -> None:

@@ -208,7 +208,10 @@ def spec_questions(lay: Layout) -> dict[str, int | None]:
         approved = datetime.datetime.fromisoformat(stamps[0]).timestamp() if stamps else None
     except ValueError:
         approved = None
-    setup, count = None, None
+    # with a reused setup the first session is the task's already
+    reused = read_json(lay.run / "run.json").get("setup_reused")
+    setup: str | None = "" if reused else None
+    count = None
     for path in sorted(lay.driver.glob("turn-*.json")):
         try:
             turn = read_json(path)

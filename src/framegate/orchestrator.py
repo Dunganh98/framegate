@@ -72,13 +72,16 @@ from framegate.adapters.base import (
 )
 from framegate.api_error import detect_api_error
 from framegate.checks import (
+    added_docs,
     after_gate,
     baseline,
     check_signature,
     existing_members,
     leftovers,
     named_tests,
+    old_tests,
     plan_files,
+    plan_rewords,
     red_stubs,
     removed_guards,
     scope_coverage,
@@ -442,7 +445,14 @@ REPAIR_REVIEW = (
     "## The repair diff\n"
 )
 REPAIR_WHO = "repair review"
-ALWAYS_ASKED = (GATES_WHO, doc_proposals.WHO, REPAIR_WHO, dismissed.WHO)
+ALWAYS_ASKED = (
+    GATES_WHO,
+    doc_proposals.WHO,
+    REPAIR_WHO,
+    dismissed.WHO,
+    decisions.WHO,
+    old_tests.WHO,
+)
 REPAIR_FILE = "repair_review.md"
 #: the question of an objection that stands after the one retry: the owner must choose
 REPAIR_ASK = (
@@ -1213,6 +1223,7 @@ class Orchestrator:
             args += ["--model", model]
         if effort:
             args += ["--effort", effort]
+        args += agent_env.mcp_args()
         # the feature's reference folders: readable, edits denied (references.py)
         args += references.agent_args(self.cfg, feature)
         runs = self.cfg.out_dir / "runs"
@@ -4012,6 +4023,42 @@ class Orchestrator:
         text = "\n".join(lines)
         log_event(self.cfg, feature, "questions", phase="SUMMARY", who=GATES_WHO, questions=text)
 
+    def old_test_question(self, feature: str) -> None:
+        base = plan_rewords.base_ref(self.cfg, feature)
+        try:
+            cases = old_tests.failing(self.adapter, feature, base) if base else None
+        except OSError:
+            cases = None
+        asked = self.open_questions(feature)
+        old = [q for q in asked if old_tests.is_question(q)]
+        new = [f"[{old_tests.WHO}] {old_tests.question(cases)}"] if cases else []
+        done = answered.answers(read_events(self.cfg, feature))
+        new = [q for q in new if answered.key(q) not in done]
+        if cases is not None:
+            names = [c.name for c in cases]
+            log_event(self.cfg, feature, "old_tests", failed=names, asked=bool(new))
+        if old == new:
+            return
+        self.write_open_questions(feature, [q for q in asked if q not in old] + new)
+        if new:
+            log_event(
+                self.cfg, feature, "questions", phase="SUMMARY", who=old_tests.WHO, questions=new[0]
+            )
+
+    def decision_questions(self, feature: str) -> None:
+        done = answered.answers(read_events(self.cfg, feature))
+        skip = frozenset(
+            r.id
+            for r in decisions.unsourced(decisions.read(self.cfg, feature))
+            if answered.key(f"[{decisions.WHO}] {decisions.question(r)}") in done
+        )
+        found = decisions.ask(self.cfg, feature, self.open_questions(feature), skip)
+        if found:
+            text = "\n".join(found)
+            log_event(
+                self.cfg, feature, "questions", phase="SUMMARY", who=decisions.WHO, questions=text
+            )
+
     def red_test_question(self, feature: str, prog: dict[str, Any]) -> None:
         """A final-gate item without a default for the existing tests that are newly red
         (newly_red.py), unless the final repair's parked item stands for them (parked_ask)."""
@@ -4056,6 +4103,8 @@ class Orchestrator:
         self.keep_spec_doc_answers(feature, prog)
         self.check_doc_texts(feature, prog)
         self.doc_questions(feature, prog)
+        self.decision_questions(feature)
+        self.old_test_question(feature)
         self.write_final_facts(feature, prog)
         (d / "final_summary.md").unlink(missing_ok=True)
         (d / "final_brief.md").unlink(missing_ok=True)
@@ -4127,11 +4176,19 @@ class Orchestrator:
                 *decision_facts.lines(self.cfg, feature),
                 *again,
                 *crossed,
+                *(["", *docs] if (docs := self.docstring_followup(feature)) else []),
                 *(["", *red] if (red := newly_red.section(prog.get("red_before") or [])) else []),
                 *(["", *reach] if (reach := self.cause_reach_lines(prog)) else []),
             ],
         )
         (d / "final_facts.md").write_text(facts, encoding="utf-8")
+
+    def docstring_followup(self, feature: str) -> list[str]:
+        base = plan_rewords.base_ref(self.cfg, feature)
+        try:
+            return added_docs.followup_lines(self.adapter, base)
+        except (GitError, OSError):
+            return []
 
     def parked_ask(self, prog: dict[str, Any], p: dict[str, Any]) -> str:
         """The end of a parked item that has no default: no step of the task is built, and

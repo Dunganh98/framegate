@@ -195,7 +195,7 @@ def test_full_flow_human_mode(demo_repo: DemoRepo, capsys: pytest.CaptureFixture
     assert phases(r)[-1] == "RETRO"
     ri = read(r, "out/demo/retro_input.md")
     for line in (
-        "questions 1 (1 round)",
+        "questions 2 (2 rounds)",
         "human rejections 1",
         "review findings 2",
         "decisions 1",
@@ -213,8 +213,8 @@ def test_full_flow_human_mode(demo_repo: DemoRepo, capsys: pytest.CaptureFixture
         assert line in ri, line
     metrics = read(r, "metrics/workflow_metrics.csv").splitlines()
     assert metrics[0].endswith(",parked,assumptions")
-    # questions: the test writer's one + the parked step's; no failed gate run
-    assert metrics[1].split(",")[2:6] == ["1", "0", "2", "0"] and metrics[1].endswith(",1,1")
+    # questions: the test writer's one, the parked step's and the decision without a source
+    assert metrics[1].split(",")[2:6] == ["1", "0", "3", "0"] and metrics[1].endswith(",1,1")
     assert not (r.root / ".phase").exists() and not (r.root / ".reqs").exists()
     log = git(r.root, "log", "--format=%s")
     for msg in (

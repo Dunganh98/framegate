@@ -112,6 +112,7 @@ def ask(
     cmd = [*_claude(cfg), "-p", "--output-format", "json", "--allowedTools", TOOLS]
     cmd += ["--max-turns", MAX_TURNS, "--model", cfg.agent_model("SURVEY") or MODEL]
     cmd += ["--append-system-prompt", role] + (["--resume", resume] if resume else [])
+    cmd += agent_env.mcp_args()
     r = subprocess.run(
         cmd,
         input=prompt,

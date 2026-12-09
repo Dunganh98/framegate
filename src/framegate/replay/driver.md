@@ -17,7 +17,7 @@ solve the task, you do not judge the result.
   `framegate` and `framegate-replay-chat` on your PATH are the replay's own. Check once with
   `python -c "import sys; print(sys.executable)"` and log the answer.
 - Every `framegate` and `git` command of yours runs in the sandbox, not in your folder.
-
+{{setup_note}}
 ## Never
 
 - Never read these folders or anything in them; the answer is there, and one look makes the

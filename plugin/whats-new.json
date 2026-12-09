@@ -1,4 +1,5 @@
 {
+  "0.14.5": "Quick checks run first and slow ones wait for them, design sources are checked at the spec approval, a property test needs a fixed example, replay can reuse an earlier setup.",
   "0.14.4": "the formatter's rewrite of old lines is proven the same code and not reviewed, lint fixes keep to the task's lines, a reworded docstring fails the step, and a structure fix is proven with the existing tests too.",
   "0.14.3": "decisions the spec does not state are logged as rows with a source, the reviewer judges them, and the final summary lists the ones only you can answer (framegate decide).",
   "0.14.2": "less code is written at write time and the simplify pass is gone; a project keeps its own Python, its environment gets only the framegate-pytest plugin.",

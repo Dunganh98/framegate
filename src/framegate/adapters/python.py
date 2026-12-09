@@ -101,6 +101,13 @@ def _call_name(node: ast.Call) -> str:
     return f.attr if isinstance(f, ast.Attribute) else getattr(f, "id", "")
 
 
+def _decorator_name(dec: ast.expr) -> str:
+    target = dec.func if isinstance(dec, ast.Call) else dec
+    if isinstance(target, ast.Attribute):
+        return target.attr
+    return target.id if isinstance(target, ast.Name) else ""
+
+
 def _has_check(fn: ast.AST) -> bool:
     for n in ast.walk(fn):
         if isinstance(n, ast.Assert):
@@ -477,6 +484,14 @@ class PythonAdapter(LanguageAdapter):
         cases = parse_junit(junit) if junit is not None and junit.exists() else None
         return TestRun(PYTEST_STATUS.get(code, "error"), code, out, cases)
 
+    def old_form_path(self, rel: str) -> str | None:
+        path = pathlib.PurePosixPath(rel)
+        if path.suffix != ".py":
+            return None
+        if path.name.startswith("test_"):
+            return str(path.with_name(f"{path.stem}_fgold.py"))
+        return str(path.with_name(f"fgold_{path.name}")) if path.stem.endswith("_test") else None
+
     def test_command(self, req_ids: Sequence[str] | None = None) -> str:
         ids = [i for i in (req_ids or []) if i]
         extra = "".join(f" {_shell_quote(a)}" for a in self.pytest_args)
@@ -606,6 +621,8 @@ class PythonAdapter(LanguageAdapter):
         problems = []
         for p in self._test_files():
             where_file = self.rel(p)
+            # a reviewer's probe: tried once, not part of the task's tests
+            review = where_file.startswith(self.cfg.paths.review_tests.rstrip("/") + "/")
             tree = ast.parse(p.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
                 if isinstance(
@@ -624,6 +641,12 @@ class PythonAdapter(LanguageAdapter):
                         target = dec.func if isinstance(dec, ast.Call) else dec
                         if getattr(target, "attr", None) in SKIP_MARKS:
                             problems.append(f"SKIP/XFAIL: {where}")
+                    names = {_decorator_name(dec) for dec in node.decorator_list}
+                    if "given" in names and "example" not in names and not review:
+                        problems.append(
+                            "PROPERTY TEST WITHOUT A FIXED EXAMPLE (add an `@example(...)` "
+                            f"that every run tries): {where}"
+                        )
                 if isinstance(node, ast.Call) and _is_skip_call(node):
                     problems.append(f"pytest.skip() call in {where_file} line {node.lineno}")
         return problems

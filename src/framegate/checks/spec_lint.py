@@ -503,7 +503,15 @@ def problems(cfg: Config, feature: str, adapter: LanguageAdapter | None = None) 
     """Everything the spec check finds; [] = fine. With the adapter also the forbidden
     markers in the stubs."""
     from framegate import deferred, references  # they read the spec with this module
-    from framegate.checks import bug_tests, plan_files, red_stubs, spec_rows, suspected_causes
+    from framegate.checks import (
+        bug_tests,
+        plan_files,
+        plan_rewords,
+        red_stubs,
+        spec_rows,
+        spec_sources,
+        suspected_causes,
+    )
 
     plan = _read(cfg.spec_dir(feature) / "plan.md")
     return [
@@ -518,6 +526,8 @@ def problems(cfg: Config, feature: str, adapter: LanguageAdapter | None = None) 
         *(bug_tests.spec_problems(adapter, feature) if adapter is not None else []),
         *interface_source_problems(cfg, feature, adapter),
         *spec_rows.problems(cfg, feature),
+        *spec_sources.problems(cfg, feature),
         *(stub_marker_problems(adapter) if adapter is not None else []),
         *(plan_files.outside_problems(adapter, plan) if adapter is not None else []),
+        *plan_rewords.spec_problems(plan),
     ]

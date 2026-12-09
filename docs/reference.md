@@ -137,6 +137,12 @@ the templates' columns, so a spec written without them is not checked.
 - Every error rule names its source: the task, existing code, a doc, or the user's answer
   (`checks/spec_rows.py`). Why: an error type or message nobody decided is a question to the user,
   not an agent's invention.
+- A source design.md names is checked (`checks/spec_sources.py`). A new public name of "Public
+  interfaces" with the source `asked` or `task` must be in a note of what the user said
+  (`framegate note`) or among the brief's questions; with `docs: <file>`, in that file; with
+  `code: ...`, named in the spec brief. An outcome for an input outside the valid domain ("Input
+  domain") names its source, points to "Error handling", or says `cannot occur: <why>`. Why: two
+  failed runs built a name or a behaviour the spec called "asked" and nobody had asked.
 - A row with an ID whose own text says the case is untested or undefined is refused. Why: every ID
   gets a test; a case left open has no ID.
 - "Test data and fixtures" names one existing test per line, each with its file. Why: the
@@ -231,7 +237,8 @@ Why: a writer that puts everything into a new file leaves the old tests assertin
 
 **Other test checks.** Traceability (`checks/traceability.py`): every spec ID has a test and every
 tag names a real ID. Test smells (`checks/test_smells.py`): tests without assertions or skipped,
-counted only for tests the task added. Lint on the tests' own lines (`checks/test_lint.py`), because
+and (Python) a property test (`@given`) without a fixed `@example`, counted only for tests the task
+added. Lint on the tests' own lines (`checks/test_lint.py`), because
 the implementer may not edit tests and could never fix a finding there. Leftover files
 (`checks/leftovers.py`, section 4).
 **Notes for the test reviewer, never blocking.** Existing members asserted
@@ -279,20 +286,26 @@ rewrapped one is not new.
   class the task changed, at most ten, run by file. Why: a broken old test shows at the step that
   broke it, not first at the final regression. The files beyond ten wait for the regression.
 - Project rule checks (below).
-- No new or reworded docstring and no spec ID in the lines added to source (`checks/added_docs.py`; `[gates]
-  docstring_check`; Python and .NET). An existing docstring may stay word for word, move or be
-  deleted; a reworded one fails. One the change makes wrong is deleted or becomes a comment of at
-  most two lines. Why: comments are no source and spec IDs belong in the tests' tags; a reworded
-  docstring has broken a doc build.
+- No new docstring and no spec ID in the lines added to source (`checks/added_docs.py`; `[gates]
+  docstring_check`; Python and .NET). An existing docstring may stay, move, be reworded or be
+  deleted. The final facts list the docstrings left in the files the task changed and offer one
+  follow-up refactor that removes them. Why: comments are no source and spec IDs belong in the
+  tests' tags; a ban on rewording cost attempts in four of six runs and made agents delete whole
+  docstrings to pass the gate.
 - Step notes against the spec (`checks/steps_log.py`). Fails when a note logs no decision and does
   not say "Decisions: none", when a logged assumption only repeats a spec row, or when a bug fix's root-cause or ruled-out line uses a cause number the spec does not
   have or describes another cause's code. Why: the retro and the brief count assumptions; a restated
   requirement is noise, and a wrong cause number makes the bug report unreadable.
 - Reword check (`checks/plan_rewords.py`). A plan step may name lines of a docstring or comment its
   change makes wrong (`Reword: <file>:<lines>`, numbered as at the approval). The gate fails while
-  the step's diff leaves them untouched (a comment reworded, a docstring deleted or made a comment).
+  the step's diff leaves them untouched.
   The new wording is not judged. Why: stale code text is
-  nobody's question, so the step that causes it fixes it.
+  nobody's question, so the step that causes it fixes it. The gate reads `Reword:` at the start of
+  a line only; one after other text on its line is refused at the spec check.
+- Slow checks last (`gates.py`, `Check.slow`). The step suite, the existing tests of the changed
+  code and a fix run's coverage run after the other checks and are skipped when one of those
+  failed. The step's own tests are not slow. Why: a lint or frame finding sends the step back
+  anyway, and the minutes of a suite run on code that will change are lost.
 - Leftover files (`checks/leftovers.py`; `[gates] test_leftovers`). A test run that leaves a new
   untracked file in the tree fails its check; the file is listed and removed. Build and cache
   folders, ignored paths and the out folder do not count.
@@ -406,7 +419,8 @@ Why: the final checks run the whole suite right after; running it per fix run on
 project rules, the frame check, the whole suite once without coverage, coverage and diff coverage,
 removed guards, traceability, test smells, unreached assertions, the mutation score, then the
 structure report and the project's own commands (`[gates.extra]`), which are shown with exit code
-and output and are never part of the verdict.
+and output and are never part of the verdict. Coverage, diff coverage, unreached assertions and
+mutation run last and are skipped when another check failed; a red regression skips none of them.
 **Scoped to the task** (`task_base.py`, `checks/mutation.py`). Coverage and mutation run only on the
 task's tests (its spec IDs and the review tests); `[gates] coverage_scope` and `mutation_scope`
 bring back whole-suite runs. Diff coverage and the mutation score count only lines the task wrote,
@@ -600,8 +614,15 @@ row of `decisions.jsonl`; a retry's note takes the place of its earlier rows. Th
 lists the rows; its lines under `## Decisions` in review.md set or clear a source and add rows. The
 final facts list every row, the ones without a source, new names that no spec file and no decision
 names, and changed code no test of the task names. `framegate decide <feature>` lists the rows;
-`framegate decide <feature> D<n> <answer>` records the human's answer as the source.
+`framegate decide <feature> D<n> <answer>` records the human's answer as the source. A row
+without a source is a numbered item of the final gate (`[decision]`, default: keep it as built).
 Why: runs fail on decisions nobody asked about; a row with a source can be checked, prose cannot.
+
+**Old tests on the result** (`checks/old_tests.py`; Python). Before the final gate the existing
+test files the task changed are run as they were at the spec approval, on the code as it is now.
+The tests that fail in their old form are one final-gate item without a default (`[old tests]`):
+meant, or the code keeps that behaviour too. Why: a bug fix turned two tests' inputs into the
+reported case and lost the case they had covered; every gate was green.
 
 **Escaped defects** (`defects.py`; `framegate defect`). A bug found after a task was accepted is
 logged against that task with severity, files and spec IDs, and closed when the fix is in. A task

@@ -5,8 +5,8 @@ from framegate.config import Config
 
 MAX_LINES = 15
 ASK = (
-    "Ask the human about each decision without a source; their answer is recorded with "
-    "`framegate decide {feature} D<n> <answer>`."
+    "Each decision without a source is a numbered gate item (`[decision]`): ask it; the "
+    "answer is recorded with `framegate decide {feature} D<n> <answer>`."
 )
 JUDGE = (
     "Decisions the implementer logged, each with the source it names. Check every source "

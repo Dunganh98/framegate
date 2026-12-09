@@ -7,7 +7,8 @@ import pathlib
 import pytest
 
 from conftest import git, init_git
-from framegate import state
+from framegate import gates, state
+from framegate.adapters.base import Check, CheckResult
 from framegate.checks import plan_rewords, step_notes
 from framegate.gates import gate_report
 from test_checks import adapter_for, write
@@ -88,6 +89,13 @@ def test_the_ranges_of_a_reword_line() -> None:
     assert not plan_rewords.touched("@@ -3,0 +4,2 @@\n@@ -9,2 +11 @@\n", 4, 8)
 
 
+def test_a_reword_after_other_text_is_refused_at_the_spec_check() -> None:
+    assert plan_rewords.spec_problems(PLAN) == []
+    late = PLAN + "Change the cap. Reword: src/pkg/a.py:9-10\nReword the text in a.py:3\n"
+    found = plan_rewords.spec_problems(late + "<!-- note. Reword: src/pkg/a.py:1 -->\n")
+    assert len(found) == 1 and found[0].startswith("plan.md step 2: `Reword:` is not at the")
+
+
 def test_a_reword_the_step_did_not_do_fails_its_gate(tmp_path: pathlib.Path) -> None:
     repo(tmp_path)
     a = adapter_for(tmp_path, {"gates": GATES, "protected": {"paths": []}})
@@ -137,3 +145,35 @@ def test_a_green_step_gate_notes_unexecuted_lines_and_stale_comments(
     assert step_notes.unexecuted(a, "f", ["src/pkg/a.py"]) == ["src/pkg/a.py add: 11"]
     monkeypatch.setattr(a, "scope_coverage_reports", lambda ids, files: ([], "no tool"))
     assert step_notes.unexecuted(a, "f", ["src/pkg/a.py"]) == []
+
+
+def test_slow_checks_run_last_and_not_after_a_failed_quick_check(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo(tmp_path)
+    a = adapter_for(tmp_path, {"gates": GATES, "protected": {"paths": []}})
+    ran: list[str] = []
+
+    def check(name: str, status: str, slow: bool = False) -> Check:
+        def run() -> CheckResult:
+            ran.append(name)
+            return CheckResult(status, "")
+
+        return Check(name, run, slow=slow)
+
+    def found(lint: str, suite: str = "PASS") -> None:
+        ran.clear()
+        listed = [
+            check("suite", suite, slow=True),
+            check("lint", lint),
+            check("cover", "PASS", True),
+        ]
+        monkeypatch.setattr(gates, "_checks", lambda *args: listed)
+
+    found("FAIL")
+    rep = gate_report(a, "f", "step")
+    assert ran == ["lint"] and rep.failed == ["lint"] and rep.skipped == ["suite", "cover"]
+    assert "SKIPPED: not run, lint failed first" in rep.report
+    found("PASS", suite="FAIL")  # a failed slow check stops no other
+    rep = gate_report(a, "f", "step")
+    assert ran == ["lint", "suite", "cover"] and rep.failed == ["suite"] and not rep.skipped

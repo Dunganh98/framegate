@@ -703,6 +703,10 @@ def lint_checks(adapter: LanguageAdapter, feature: str) -> list[Check]:
     return [Check(k.name, functools.partial(scoped, k), k.needs_green) for k in found]
 
 
+def _slow(check: Check) -> Check:
+    return dataclasses.replace(check, slow=True)
+
+
 def checks(
     adapter: LanguageAdapter,
     feature: str,
@@ -711,6 +715,19 @@ def checks(
     exp: ExpectedRed | None = None,
     cover_base: str | None = None,
     steps: Sequence[int] = (),
+) -> list[Check]:
+    found = _checks(adapter, feature, scope, skip_mutation, exp, cover_base, steps)
+    return [*(k for k in found if not k.slow), *(k for k in found if k.slow)]
+
+
+def _checks(
+    adapter: LanguageAdapter,
+    feature: str,
+    scope: str,
+    skip_mutation: bool,
+    exp: ExpectedRed | None,
+    cover_base: str | None,
+    steps: Sequence[int],
 ) -> list[Check]:
     tag = frame_diff.approved_tag(feature)
     # an idle step (scope "idle"): the code is the one the last green gate checked, so only
@@ -757,7 +774,12 @@ def checks(
             # without IDs the check above already ran everything
             c.append(
                 watched(
-                    Check(STEP_SUITE, lambda: step_suite(adapter, feature, reqs), needs_green=True)
+                    Check(
+                        STEP_SUITE,
+                        lambda: step_suite(adapter, feature, reqs),
+                        needs_green=True,
+                        slow=True,
+                    )
                 )
             )
         if (
@@ -776,6 +798,7 @@ def checks(
                         Check(
                             EXISTING_TESTS,
                             lambda: existing_tests(adapter, feature, found, contested),
+                            slow=True,
                         )
                     )
                 )
@@ -787,7 +810,8 @@ def checks(
                     Check(plan_rewords.NAME, lambda: plan_rewords.check(adapter, feature, steps))
                 )
         if scope == "fix" and cover_base:
-            c += structure_cover.fix(adapter, feature, cover_base)  # the lines they wrote
+            # the lines they wrote
+            c += map(_slow, structure_cover.fix(adapter, feature, cover_base))
     else:
         cov, mut = final_scopes(adapter, feature)
         waiting = exp or ExpectedRed()
@@ -820,7 +844,7 @@ def checks(
             elif cov is not None:
                 c.append(adapter.regression_check())
             # diff coverage counts the task's own lines, not the ones the formatter rewrote
-            c += structure_cover.final(adapter, feature, tag, cov, cover_tests)
+            c += map(_slow, structure_cover.final(adapter, feature, tag, cov, cover_tests))
         if feature:
             c.append(Check(removed_guards.NAME, lambda: removed_guards.check(adapter, feature)))
         c.append(Check("traceability", lambda: traceability.check(adapter, feature)))
@@ -829,13 +853,14 @@ def checks(
             run_unreached = (
                 _skipped(reason) if waiting else (lambda: unreached.check(adapter, feature))
             )
-            c.append(Check(unreached.NAME, run_unreached))
+            # it reads the coverage run's report
+            c.append(Check(unreached.NAME, run_unreached, slow=not waiting))
         if not skip_mutation:
             name = "mutation score" + (" (feature tests)" if mut is not None else "")
             run = _skipped(reason) if waiting else (lambda: mutation.check(adapter, feature, mut))
             # a switched-off tool says so itself; only a real run is worth waiting for green
             off = (adapter.cfg.mutation_tool or "").lower() == "none"
-            c.append(Check(name, run, needs_green=not off))
+            c.append(Check(name, run, needs_green=not off, slow=not off and not waiting))
     return c
 
 
@@ -940,6 +965,7 @@ def gate_report(
             echo(text)
 
     failed: list[str] = []
+    quick_failed: list[str] = []
     skipped: list[str] = []
     outputs: dict[str, str] = {}
     full_outputs: dict[str, str] = {}
@@ -983,7 +1009,13 @@ def gate_report(
         t0 = time.monotonic()
         blockers = red_blockers(failed) if check.needs_green else []
         try:
-            if blockers:
+            if check.slow and quick_failed:
+                res = CheckResult(
+                    "SKIPPED",
+                    f"SKIPPED: not run, {', '.join(quick_failed)} failed first (a slow check "
+                    "runs once the others pass)",
+                )
+            elif blockers:
                 res = CheckResult(
                     "SKIPPED",
                     f"SKIPPED: not run, {', '.join(blockers)} failed first (it needs a green "
@@ -1018,6 +1050,9 @@ def gate_report(
         out = res.output.strip()
         if res.status == "FAIL":
             failed.append(check.name)
+            # a red regression says which tests broke: coverage still has its say
+            if not check.slow and not check.name.startswith("regression"):
+                quick_failed.append(check.name)
             if res.summary:
                 emit(f"  {res.summary}")
             full_outputs[check.name] = out
