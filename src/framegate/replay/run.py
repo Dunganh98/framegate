@@ -19,9 +19,10 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from framegate import procs
+from framegate.agent_env import MCP_ENV
 from framegate.config import ConfigError, load_config
 from framegate.detached import ENV as DETACH_ENV
-from framegate.replay import MAX_HOURS, MAX_USD, tool_env
+from framegate.replay import MAX_HOURS, MAX_USD, reuse, tool_env
 from framegate.replay import limit as limits
 from framegate.replay import score as scoring
 from framegate.replay.candidates import TEMPLATE, Candidate, CandidatesError, parse
@@ -96,6 +97,13 @@ def run_env(lay: Layout) -> dict[str, str]:
     return env
 
 
+SETUP_REUSED = (
+    "- **The setup is done already** (its files are committed in the sandbox). Skip stage 1: "
+    "never send `setup.txt` or `/framegate:setup`. Log `setup reused` and start with stage 2; "
+    "the task session is your first session.\n"
+)
+
+
 def instructions(lay: Layout, c: Candidate, caps: Caps, src: pathlib.Path) -> str:
     text = importlib.resources.files("framegate.replay").joinpath("driver.md").read_text("utf-8")
     values = {
@@ -106,6 +114,7 @@ def instructions(lay: Layout, c: Candidate, caps: Caps, src: pathlib.Path) -> st
         "forbidden": "\n".join(f"  - `{p}`" for p in (lay.answer.parent, lay.sources, src)),
         "max_usd": f"{caps.usd:g}",
         "max_hours": f"{caps.hours:g}",
+        "setup_note": SETUP_REUSED if read_json(lay.run / "run.json").get(reuse.KEY) else "",
     }
     for key, value in values.items():
         text = text.replace("{{" + key + "}}", value)
@@ -223,6 +232,10 @@ class Options:
     wait: Callable[[float], bool] = STOP.wait
     #: the candidates file: no agent of a run may read it
     file: pathlib.Path | None = None
+    #: --reuse-setup: the folder of an earlier round
+    earlier: pathlib.Path | None = None
+    #: the check of a reused setup in the new sandbox (raises ReplayError)
+    ready: Callable[[Layout], None] = reuse.ready
 
 
 def _prune(lay: Layout, opts: Options) -> None:
@@ -268,7 +281,17 @@ def run_one(c: Candidate, opts: Options, src: pathlib.Path) -> dict[str, Any]:
             opts.echo(f"[{c.name}] building the sandbox")
             try:
                 hide = author_paths(opts.base, opts.file, opts.out)
+                old = opts.earlier
+                if old and not opts.out.resolve().is_relative_to(old.resolve()):
+                    hide = [*hide, old]  # it holds a finished run of the same task
                 build(c, lay, src, opts.env, probes, extra, hide)
+                if old:
+                    why = reuse.apply(lay, old)
+                    if why:
+                        opts.echo(f"[{c.name}] setup not reused ({why}): the setup runs")
+                    else:
+                        opts.ready(lay)
+                        opts.echo(f"[{c.name}] setup reused from {old}")
             except ReplayError as e:
                 write_json(run_json, {"state": "dropped", "reason": str(e)})
                 opts.echo(f"[{c.name}] dropped: {e}")
@@ -319,6 +342,7 @@ def run_one(c: Candidate, opts: Options, src: pathlib.Path) -> dict[str, Any]:
     notes += [f"probes failed: {', '.join(broken)}"[:200]] if broken else []
     late = row.get("extra_failed") or []
     notes += [f"extra tests failed: {', '.join(late)}"[:200]] if late else []
+    notes += ["setup reused"] if state.get(reuse.KEY) else []
     notes += [state.get("stopped") or ("" if stage == "DONE" else f"ended at {stage}")]
     notes += [outcome(lay.driver)] if stage != "DONE" else []
     notes += [f"retro {state['retro']}"] if "retro" in state else []
@@ -387,6 +411,13 @@ def main(args: argparse.Namespace) -> int:
         print(f"error: --only: no candidate {', '.join(sorted(unknown))}", file=sys.stderr)
         return 2
     out = pathlib.Path(args.out).resolve() if args.out else path.with_name(path.stem + "-replay")
+    old = pathlib.Path(args.reuse_setup).resolve() if args.reuse_setup else None
+    if old and (old == out or not (old / "runs").is_dir()):
+        why = "is this round's own folder" if old == out else "has no runs/ folder"
+        print(f"error: --reuse-setup: {old} {why}", file=sys.stderr)
+        return 2
+    if getattr(args, "no_mcp", False):
+        os.environ[MCP_ENV] = "0"  # run_env passes it on to every sandbox process
     opts = Options(
         out,
         path.parent,
@@ -397,6 +428,7 @@ def main(args: argparse.Namespace) -> int:
         args.force,
         args.prune,
         file=path,
+        earlier=old,
     )
     chosen = [c for c in cands if not args.only or c.name in args.only]
     rows = {row["name"]: row for row in run_all(chosen, opts)}

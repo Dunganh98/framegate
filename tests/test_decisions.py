@@ -156,3 +156,23 @@ def test_a_source_is_read_with_a_comma_after_it_and_a_full_stop_behind(
     assert [(r.text, r.source, r.ref) for r in decisions.parse(note)] == [
         ("an empty text too", "task", 'FT-I-001 "non-empty"')
     ]
+
+
+def test_a_decision_without_a_source_is_a_final_gate_item_once(tmp_path: pathlib.Path) -> None:
+    from framegate.orchestrator import ALWAYS_ASKED
+
+    cfg = parse_config(tmp_path, {})
+    cfg.feature_out("f").mkdir(parents=True)
+    decisions.add(cfg, "f", "default", "page size is 50", "code", "src/a.py:3", ["FT-R-001"])
+    decisions.add(cfg, "f", "name", "the key is `age`.", spec_ids=["FT-R-002"], by="implementer")
+    decisions.add(cfg, "f", "format", "dates are ISO")
+    found = decisions.ask(cfg, "f", [], frozenset({"D3"}))
+    assert found == [
+        "[decision] D2 (name, FT-R-002, logged by the implementer): the key is `age`. Nothing "
+        "states this: no spec file, no code and no doc. A: keep it as built (default) / B: "
+        "change it: write what it should be."
+    ]
+    path = cfg.feature_out("f") / "open_questions.md"
+    assert path.read_text(encoding="utf-8") == f"- {found[0]}\n"
+    assert decisions.ask(cfg, "f", found, frozenset({"D3"})) == []
+    assert decisions.WHO in ALWAYS_ASKED

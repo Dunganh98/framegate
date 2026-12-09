@@ -122,3 +122,9 @@ def test_doctor_checks_the_agents_python(
     monkeypatch.setattr(pytools, "interpreter_env", lambda python: {"PATH": ""})
     report = {n: (found, detail) for n, found, detail in adapter.tool_report()}
     assert report[name][0] is False and "was not found" in report[name][1]
+
+
+def test_the_agents_start_without_mcp_servers_when_the_switch_is_off() -> None:
+    assert agent_env.mcp_args({}) == []
+    assert agent_env.mcp_args({agent_env.MCP_ENV: "1"}) == []
+    assert agent_env.mcp_args({agent_env.MCP_ENV: "0"}) == ["--strict-mcp-config"]

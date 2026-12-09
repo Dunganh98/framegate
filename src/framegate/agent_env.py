@@ -28,6 +28,13 @@ from framegate.hooks import AGENT_ENV
 
 #: switches Claude Code's auto-memory off for the process (read and write)
 NO_MEMORY_ENV = "CLAUDE_CODE_DISABLE_AUTO_MEMORY"
+#: "0": the agents start without the user's MCP servers (`framegate replay --no-mcp` sets it)
+MCP_ENV = "FRAMEGATE_AGENT_MCP"
+
+
+def mcp_args(env: Mapping[str, str] | None = None) -> list[str]:
+    off = (os.environ if env is None else env).get(MCP_ENV, "").strip() == "0"
+    return ["--strict-mcp-config"] if off else []
 
 
 def build(

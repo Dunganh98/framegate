@@ -153,6 +153,9 @@ class Check:
     #: only meaningful on a green build and green tests (mutation testing): the gate runner
     #: skips it, with the reason, when one of those checks failed before it
     needs_green: bool = False
+    #: runs for minutes (the existing tests of the changed code, the step suite, coverage,
+    #: mutation): the gate runs it after the other checks and skips it when one of those failed
+    slow: bool = False
 
 
 TIMEOUT_CODE = 124
@@ -901,6 +904,9 @@ class LanguageAdapter(abc.ABC):
         """[gates] unrunnable_tests entry -> the module it lacks, for the failed tests of
         `run` that fail on a missing module."""
         return {}
+
+    def old_form_path(self, rel: str) -> str | None:
+        return None
 
     def doc_blocks(self, text: str) -> list[Doc] | None:
         """The doc comments of a source text (None: this adapter cannot tell)."""

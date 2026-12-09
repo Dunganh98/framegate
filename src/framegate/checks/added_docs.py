@@ -1,7 +1,3 @@
-"""Step and fix gates: the lines a run adds to non-test source hold no docstring text that no
-changed file had before, and no spec ID ([gates] docstring_check). A docstring that was
-there before may stay, move or be deleted; a new or reworded one fails."""
-
 from __future__ import annotations
 
 import re
@@ -14,9 +10,9 @@ from framegate.state import GitError, git
 
 NAME = "no new docstrings or spec IDs in source"
 ADVICE = (
-    "Lines this run added to source files. Write no docstring and no spec ID in source "
-    "code: delete these. A docstring from before the run stays word for word or goes: "
-    "where your change makes it wrong, delete it, or make it a comment of at most two lines."
+    "Lines this run added to source files. Write no new docstring and no spec ID in source "
+    "code: delete these. A docstring from before the run may be reworded where your change "
+    "makes it wrong."
 )
 
 
@@ -37,8 +33,6 @@ def _at(cfg: Config, base: str, rel: str) -> str:
 
 
 def problems(adapter: LanguageAdapter, feature: str = "", base: str = "HEAD") -> list[str]:
-    """`file:line: what` per added line with a spec ID and per new or reworded docstring. Not
-    in the target files of a port."""
     cfg = adapter.cfg
     suffixes = tuple(adapter.source_suffixes)
     ported = references.port_targets(cfg, feature)  # they carry the reference's text
@@ -66,9 +60,8 @@ def problems(adapter: LanguageAdapter, feature: str = "", base: str = "HEAD") ->
         had = {d.owner for d in old.get(rel, [])}
         for d in adapter.doc_blocks(text) or []:
             touched = added is None or any(n in added for n in range(d.first, d.last + 1))
-            if touched and _squeeze(d.text) not in known:
-                what = "reworded" if d.owner in had else "new"
-                out.append(f"{rel}:{d.first}: {what} docstring ({d.owner or 'the file'})")
+            if touched and d.owner not in had and _squeeze(d.text) not in known:
+                out.append(f"{rel}:{d.first}: new docstring ({d.owner or 'the file'})")
     return sorted(out)
 
 
@@ -77,3 +70,28 @@ def check(adapter: LanguageAdapter, feature: str) -> CheckResult:
     if not found:
         return CheckResult("PASS", "")
     return CheckResult("FAIL", "\n".join([ADVICE, *(f"  {x}" for x in found)]), str(len(found)))
+
+
+def followup_lines(adapter: LanguageAdapter, base: str | None) -> list[str]:
+    cfg = adapter.cfg
+    if not base or not cfg.docstring_check:
+        return []
+    suffixes = tuple(adapter.source_suffixes)
+    counts = {}
+    for rel in changed_src_files(adapter, base):
+        path = cfg.root / rel
+        if (suffixes and not rel.endswith(suffixes)) or _is_test(cfg, rel) or not path.is_file():
+            continue
+        n = len(adapter.doc_blocks(path.read_text(encoding="utf-8", errors="replace")) or [])
+        if n:
+            counts[rel] = n
+    if not counts:
+        return []
+    return [
+        f"## Docstrings in the files the task changed: {len(counts)} file(s)",
+        "",
+        *(f"- {rel}: {n} docstring(s)" for rel, n in sorted(counts.items())),
+        "",
+        "Follow-up to offer (default: skip): ONE refactor task that removes the docstrings of "
+        "these files (/framegate:refactor <name>). No gate item; one line in the summary.",
+    ]

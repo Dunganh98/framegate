@@ -6,6 +6,7 @@ sandbox.py     the run folder: cut clone, hidden answer, environment, the mechan
 score.py       hidden tests and probes against the result, the scorecard, the results tables
 run.py         the driver agent, the caps, the scheduler, the command
 chat.py        one chat message of the driver (`framegate-replay-chat`)
+reuse.py       --reuse-setup: the setup of an earlier round
 driver.md      the driver's instructions
 """
 
@@ -30,6 +31,16 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--prepare-only", action="store_true", help="build and check the sandboxes")
     p.add_argument("--score-only", action="store_true", help="score the existing runs again")
     p.add_argument("--force", action="store_true", help="also candidates that have a score")
+    p.add_argument(
+        "--no-mcp",
+        action="store_true",
+        help="framegate's agents start without the user's MCP servers",
+    )
+    p.add_argument(
+        "--reuse-setup",
+        metavar="ROUND",
+        help="take each candidate's setup from the run of it in that earlier round's folder",
+    )
     p.add_argument(
         "--prune",
         action="store_true",

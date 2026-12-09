@@ -22,6 +22,8 @@ KINDS = (
 )
 SOURCES = ("task", "code", "docs", "answer")
 IMPLEMENTER, REVIEWER = "implementer", "reviewer"
+#: who asks the final-gate question of a decision without a source (open_questions.md tag)
+WHO = "decision"
 VERDICT = re.compile(
     rf"^\s*[-*]\s*(D\d+)\s*:\s*(?:no source|source:\s*({'|'.join(SOURCES[:3])})\b[\s,:]*(.*?))\s*$",
     re.I,
@@ -195,6 +197,28 @@ def retro_items(cfg: Config, feature: str) -> list[Assumption]:
 
 def unsourced(rows: list[Decision]) -> list[Decision]:
     return [r for r in rows if not r.source]
+
+
+def question(row: Decision) -> str:
+    ids = ", ".join(row.spec_ids) or "no spec ID"
+    by = f", logged by the {row.by}" if row.by else ""
+    return (
+        f"{row.id} ({row.kind}, {ids}{by}): {row.text.rstrip('. ')}. Nothing states this: no "
+        "spec file, no code and no doc. A: keep it as built (default) / B: change it: write "
+        "what it should be."
+    )
+
+
+def ask(cfg: Config, feature: str, open_now: list[str], skip: frozenset[str]) -> list[str]:
+    found = [
+        f"[{WHO}] {question(r)}"
+        for r in unsourced(read(cfg, feature))
+        if r.id not in skip and not any(q.startswith(f"[{WHO}] {r.id} ") for q in open_now)
+    ]
+    if found:
+        with open(cfg.feature_out(feature) / "open_questions.md", "a", encoding="utf-8") as fh:
+            fh.writelines(f"- {q}\n" for q in found)
+    return found
 
 
 def line(row: Decision) -> str:

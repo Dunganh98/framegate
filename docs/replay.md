@@ -158,6 +158,8 @@ A file with a mistake is refused with the line and what is wrong.
 | `--only NAME` | this candidate only (repeatable) |
 | `--prepare-only` | build and check the sandboxes; no agent, no tokens |
 | `--score-only` | score the existing runs again, without running them. A pruned run keeps its verdict: only the numbers that need no environment (the engine's events, the driver's files, git) are read again |
+| `--no-mcp` | framegate's agents in the sandboxes start without the user's MCP servers (`--strict-mcp-config`); the chat and the driver always do |
+| `--reuse-setup ROUND` | take each candidate's setup from its run in an earlier round (that round's `--out` folder), when the sandbox is built. Copied and committed: the files of that run's `framegate: setup` commit; the tools are installed and `framegate doctor` runs, and the driver skips the setup. Never copied: `out/`, a task's spec, the deferred list, retro files, metrics. Not reused, and the setup runs as usual (the reason is printed): no such run, another setup text, no setup commit on the same parent, a state branch, a setup file that names the old run folder. A reused setup that fails the install or the doctor drops the candidate. The Note says `setup reused`; such a run costs less than one with a setup, so compare like with like |
 | `--prune` | after a candidate is scored, delete what can be rebuilt: the sandbox's environments and tool caches and the scored copy (`score/result`). Prints the MB freed. Alone on a finished round it prunes the scored candidates without running anything |
 | `--force` | also run candidates that have a score. Without it a rerun skips them |
 | `--template` | print an empty candidates file |

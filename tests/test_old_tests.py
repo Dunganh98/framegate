@@ -1,0 +1,49 @@
+from __future__ import annotations
+
+import pathlib
+
+from conftest import git, init_git
+from framegate.checks import old_tests
+from framegate.orchestrator import ALWAYS_ASKED
+from test_checks import adapter_for, write
+
+SRC = "def clamp(x):\n    return max(0, x)\n"
+TESTS = """\
+from pkg.a import clamp
+
+
+def test_a_negative_is_zero():
+    assert clamp(-1) == 0
+
+
+def test_a_float_is_kept():
+    assert clamp(1.5) == 1.5
+"""
+NEW_SRC = "def clamp(x):\n    return max(0, int(x))\n"
+NEW_TESTS = TESTS.replace("clamp(1.5) == 1.5", "clamp(1) == 1")
+
+
+def test_an_old_test_that_fails_on_the_result_is_a_question(tmp_path: pathlib.Path) -> None:
+    init_git(tmp_path)
+    write(tmp_path, ".gitignore", "out/\n")
+    write(tmp_path, "pyproject.toml", '[tool.pytest.ini_options]\npythonpath = ["src"]\n')
+    write(tmp_path, "src/pkg/__init__.py", "")
+    write(tmp_path, "src/pkg/a.py", SRC)
+    write(tmp_path, "tests/test_a.py", TESTS)
+    write(tmp_path, "tests/test_b.py", "def test_b():\n    assert True\n")
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "start")
+    adapter = adapter_for(tmp_path, {"paths": {"src": "src"}})
+    assert old_tests.failing(adapter, "f", "HEAD") is None  # no test file changed
+
+    write(tmp_path, "tests/test_a.py", NEW_TESTS)
+    assert old_tests.failing(adapter, "f", "HEAD") == []  # the old form still passes
+    write(tmp_path, "src/pkg/a.py", NEW_SRC)
+    found = old_tests.failing(adapter, "f", "HEAD")
+    assert found is not None and [c.name for c in found] == ["tests.test_a::test_a_float_is_kept"]
+    assert not list(tmp_path.glob("tests/*fgold*"))
+    q = old_tests.question(found)
+    assert q.startswith("1 existing test(s) the task changed fail on the result in the form")
+    assert "tests.test_a::test_a_float_is_kept (assert 1 == 1.5" in q
+    assert q.endswith("No default: choose.")
+    assert old_tests.WHO in ALWAYS_ASKED and old_tests.is_question(f"[old tests] {q}")

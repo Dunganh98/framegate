@@ -410,6 +410,38 @@ def test_smell_loop_over_picked_cases(tmp_path: pathlib.Path) -> None:
         assert f"::{fine}" not in out
 
 
+PROPERTY = """\
+import hypothesis
+from hypothesis import example, given, strategies as st
+
+
+@given(st.integers())
+def test_bare(n: int) -> None:
+    assert n == n
+
+
+@given(st.integers())
+@example(0)
+def test_with_example(n: int) -> None:
+    assert n == n
+
+
+@hypothesis.example(0)
+@hypothesis.given(st.integers())
+def test_dotted(n: int) -> None:
+    assert n == n
+"""
+
+
+def test_a_property_test_needs_a_fixed_example(tmp_path: pathlib.Path) -> None:
+    write(tmp_path, "tests/test_p.py", PROPERTY)
+    write(tmp_path, "tests/review/test_r.py", PROPERTY)
+    res = smells_check.check(adapter_for(tmp_path))
+    found = [line for line in res.output.splitlines() if "PROPERTY TEST" in line]
+    assert res.status == "FAIL" and len(found) == 1, res.output
+    assert found[0].endswith(": tests/test_p.py::test_bare")
+
+
 def test_smells_count_only_in_the_features_test_files(tmp_path: pathlib.Path) -> None:
     """Old tests are not the feature's business: smells in test files unchanged since
     spec-approved/<f> are ignored; NOTE lines (heuristics) never fail the check."""

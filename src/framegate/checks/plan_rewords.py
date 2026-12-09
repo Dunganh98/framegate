@@ -16,6 +16,7 @@ from framegate.state import GitError, git, tag_exists
 
 NAME = "plan rewords"
 _LINE = re.compile(r"^\W*Reword\s*:\s*(.*)$", re.I | re.M)
+_LATE = re.compile(r"\bReword\s*:", re.I)
 _RANGE = r"(\d+)(?:\s*[-–]\s*(\d+))?"
 _TARGET = re.compile(rf"`?([\w./\\-]*\w\.\w+)`?\s*:\s*{_RANGE}")
 _MORE = re.compile(
@@ -45,6 +46,20 @@ def ranges(body: str) -> list[Range]:
                 if (rel, lo, hi) not in found:
                     found.append((rel, lo, hi))
     return found
+
+
+def spec_problems(plan: str) -> list[str]:
+    out = []
+    for num, body in sorted(step_bodies(plan).items()):
+        for line in body.splitlines():
+            late = _LATE.search(line)
+            if late and not _LINE.match(line) and _TARGET.search(line, late.end()):
+                shown = " ".join(line.split())[:80]
+                out.append(
+                    f"plan.md step {num}: `Reword:` is not at the start of its line, so the "
+                    f"step gate would not check it ({shown}). Put it on a line of its own"
+                )
+    return out
 
 
 def phrases(body: str) -> list[tuple[str, str]]:
