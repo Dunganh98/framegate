@@ -5,7 +5,7 @@ import pathlib
 import pytest
 
 from conftest import DemoRepo, git
-from framegate import red_tree, report, scoped_fix
+from framegate import pycheck, red_tree, report, scoped_fix
 from framegate.adapters import get_adapter
 from framegate.adapters.python import PythonAdapter
 from framegate.config import load_config
@@ -58,10 +58,10 @@ def test_the_same_python_code() -> None:
     new = "def f(a):\n    if a:\n        b = 1\n        return b\n    return 2\n"
     part = "def f(a):\n  if a:\n    b = 1\n    return b\n    return 2\n"
     assert scoped_fix.merge_scoped(old, new, {5}) == part
-    assert scoped_fix.same_python(new, old) and not scoped_fix.same_python(part, new)
-    assert scoped_fix.same_python('x = "b"\ny = [1, 2]\n', "x = 'a'\ny = [1,\n 2]\n")
-    assert not scoped_fix.same_python("def f(:\n", "x = 1\n")
-    assert scoped_fix.same_python("x = 1\n", "def f(:\n")  # the input does not parse: not known
+    assert pycheck.same_python(new, old) and not pycheck.same_python(part, new)
+    assert pycheck.same_python('x = "b"\ny = [1, 2]\n', "x = 'a'\ny = [1,\n 2]\n")
+    assert not pycheck.same_python("def f(:\n", "x = 1\n")
+    assert pycheck.same_python("x = 1\n", "def f(:\n")  # the input does not parse: not known
 
 
 def test_a_lint_fix_that_rewrites_an_old_line_is_dropped(tmp_path: pathlib.Path) -> None:

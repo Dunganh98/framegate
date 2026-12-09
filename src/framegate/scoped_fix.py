@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import ast
 import difflib
 import pathlib
 from collections.abc import Sequence
@@ -70,22 +69,3 @@ def after_lint(
             lines[f] = carried(was, now, mine)
         before[f] = new
     return left
-
-
-def _shape(text: str) -> str:
-    tree = ast.parse(text)
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Constant) and isinstance(node.value, (str, bytes)):
-            node.value = ""
-    return ast.dump(tree)
-
-
-def same_python(one: str, other: str) -> bool:
-    try:
-        want = _shape(other)
-    except (SyntaxError, ValueError):
-        return True
-    try:
-        return _shape(one) == want
-    except (SyntaxError, ValueError):
-        return False

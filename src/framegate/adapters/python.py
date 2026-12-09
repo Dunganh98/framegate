@@ -19,7 +19,7 @@ from typing import Any
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 
-from framegate import __version__, doc_blocks, known_red, plugin_pkg, pytools, scoped_fix
+from framegate import __version__, doc_blocks, known_red, plugin_pkg, pycheck, pytools
 from framegate.adapters import python_callers, python_env, python_port, python_probe, wsl
 from framegate.adapters.base import (
     Check,
@@ -205,7 +205,7 @@ class PythonAdapter(LanguageAdapter):
     source_suffixes = (".py",)
     file_scoped_lint = True
     lint_on_task_lines = True
-    same_code = staticmethod(scoped_fix.same_python)
+    same_code = staticmethod(pycheck.same_python)
     line_suppression = r"#\s*(?:noqa|type:\s*ignore|pragma:\s*no\s*cover)\b"
     #: the runner's `line_scopes` of the mutation run under way (mutation_check sets it)
     mutmut_scopes: Mapping[str, Any] = {}
@@ -836,8 +836,8 @@ class PythonAdapter(LanguageAdapter):
             timeout = self.cfg.coverage_timeout
             code, out = run_command(cmd, self.root, env=self._coverage_env(), timeout=timeout)
             reason = incomplete_reason(code, out, timeout) or PYTEST_INCOMPLETE.get(code, "")
-            if not reason and collect and code in (0, 1) and not xml.is_file():
-                reason = "coverage file missing"
+            if not reason and collect and code in (0, 1):
+                reason = pycheck.also_cover(self, scope, xml, cmd)
             if collect:
                 state["incomplete"] = reason
             if reason:

@@ -388,7 +388,14 @@ requirement.
 **Fix runs and structure fixes.** The implementer fixes valid findings, then applies the structure
 findings without changing behaviour. These runs are checked with the task's tests, the review tests
 and the existing tests of the changed code, not the whole suite; a fix that fails its attempts is
-parked. The structure fixes' gate also measures coverage of the lines they wrote. When every plan
+parked. The structure fixes' gate also measures coverage of the lines they wrote
+(`checks/structure_cover.py`): with the task's tests plus the existing tests of the changed code,
+because a structure fix moves behaviour that old tests already prove; tests red before the task are
+left out. The final gate measures the task's lines with the task's tests. Where only structure-fix
+lines are uncovered, it takes the fix gate's result if the code is still that commit, and else (a
+later commit, or a run without the record, as on CI) measures them again with the same existing
+tests. A structure fix the implementer undid is listed in the final facts with the check that failed
+and goes on the deferred list. When every plan
 step is parked there is nothing to review: review, final checks and summary run are skipped and the
 final gate comes at once.
 Why: the final checks run the whole suite right after; running it per fix run only repeats it.

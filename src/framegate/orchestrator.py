@@ -69,7 +69,6 @@ from framegate.adapters.base import (
     LanguageAdapter,
     TestRun,
     run_command,
-    uncovered_lines,
 )
 from framegate.api_error import detect_api_error
 from framegate.checks import (
@@ -85,6 +84,7 @@ from framegate.checks import (
     scope_coverage,
     spec_lint,
     step_notes,
+    structure_cover,
     suspected_causes,
     test_lint,
     test_smells,
@@ -3766,26 +3766,7 @@ class Orchestrator:
         return objections
 
     def structure_lines(self, feature: str, output: str) -> bool:
-        """Are all lines a diff-coverage output names as uncovered from the structure-fix
-        commits (git blame)?"""
-        commits = {
-            c
-            for e in read_events(self.cfg, feature)
-            if e.get("kind") == "structure_fixed"
-            for c in e.get("commits") or []
-        }
-        missing = uncovered_lines(output)
-        if not commits or not missing:
-            return False
-        for rel, lines in missing.items():
-            for n in sorted(lines):
-                try:
-                    blame = git(self.cfg, "blame", "--porcelain", "-L", f"{n},{n}", "--", rel)
-                except GitError:
-                    return False
-                if blame.split(" ", 1)[0] not in commits:
-                    return False
-        return True
+        return bool(structure_cover.only_structure(self.cfg, feature, output))
 
     def repair_final_src(self, feature: str, prog: dict[str, Any], failed: list[str]) -> bool:
         """The implementer fixes what the final gates found in the code. Its gate checks with
@@ -3956,7 +3937,12 @@ class Orchestrator:
             head = git(self.cfg, "rev-parse", "HEAD").strip()
             commits = git(self.cfg, "rev-list", f"{base}..{head}").split()
             kind = "structure_fixed" if commits else "structure_not_applied"
-            log_event(self.cfg, feature, kind, findings=findings, commits=commits)
+            why = [] if commits else structure_cover.dropped(read_events(self.cfg, feature))
+            log_event(self.cfg, feature, kind, findings=findings, commits=commits, failed=why)
+            if not commits:
+                later = structure_cover.later(findings, why)
+                prog["deferred"] = [*(prog.get("deferred") or []), *later]
+                save_progress(self.cfg, feature, prog)
 
     def note_file_sizes(self, feature: str, prog: dict[str, Any]) -> None:
         """Every source file over [gates] max_file_lines that this feature made longer (the

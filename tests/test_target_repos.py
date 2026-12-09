@@ -247,7 +247,8 @@ def test_the_linters_safe_fixes_run_where_the_format_fix_runs(demo_repo: DemoRep
     test.write_text(
         "import os\nimport sys\n\n\ndef test_a() -> None:\n    assert sys.path\n", "utf-8"
     )
-    assert adapter.format_files(["tests/test_x.py"]) == "lint fixes in 1 changed file(s)"
+    assert adapter.format_files(["tests/test_x.py"]) == ""  # no base: whose lines?
+    assert adapter.format_files(["tests/test_x.py"], "HEAD") == "lint fixes in 1 changed file(s)"
     assert "import os" not in test.read_text("utf-8")
     # another linter has no fix mode unless the project names one; [] and format_fix = false: off
     for off in (

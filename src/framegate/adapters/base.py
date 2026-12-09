@@ -100,6 +100,9 @@ class TestScope:
 
     req_ids: list[str] = field(default_factory=list)
     paths: list[str] = field(default_factory=list)
+    #: more test files whose run only adds to the coverage, and the test names left out there
+    also: list[str] = field(default_factory=list)
+    skip: list[str] = field(default_factory=list)
 
     @property
     def whole_suite(self) -> bool:

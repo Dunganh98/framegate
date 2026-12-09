@@ -305,6 +305,11 @@ def final_facts(
                 debt[str(name)] = debt.get(str(name), 0) + int(n)
             left.update({str(k): int(v) for k, v in (e.get("left") or {}).items()})
     apart = {str(f) for e in ev if e.get("kind") == "format_commit" for f in e.get("files") or []}
+    for e in (e for e in ev if e.get("kind") == "structure_not_applied"):
+        why = "; ".join(e.get("failed") or []) or "no failed check recorded"
+        out += ["", "## Structure findings not applied (a suggested follow-up each)", ""]
+        out.append(f"The implementer undid the change after: {why}. The code is as reviewed.")
+        out += [f"- {x}" for x in e.get("findings") or []]
     if left:
         out += ["", f"## Old lint findings in the task's files: {len(left)} file(s)", ""]
         out.append(

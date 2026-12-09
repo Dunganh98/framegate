@@ -74,6 +74,7 @@ from framegate.checks import (
     removed_guards,
     steps_log,
     structure,
+    structure_cover,
     test_smells,
     traceability,
     unreached,
@@ -786,8 +787,7 @@ def checks(
                     Check(plan_rewords.NAME, lambda: plan_rewords.check(adapter, feature, steps))
                 )
         if scope == "fix" and cover_base:
-            # structure fixes: the lines they wrote must be reached as at the final gate
-            c += adapter.coverage_checks(cover_base, final_scopes(adapter, feature)[0])
+            c += structure_cover.fix(adapter, feature, cover_base)  # the lines they wrote
     else:
         cov, mut = final_scopes(adapter, feature)
         waiting = exp or ExpectedRed()
@@ -820,7 +820,7 @@ def checks(
             elif cov is not None:
                 c.append(adapter.regression_check())
             # diff coverage counts the task's own lines, not the ones the formatter rewrote
-            c += adapter.coverage_checks(task_base.task_base(adapter, tag) or tag, cov, cover_tests)
+            c += structure_cover.final(adapter, feature, tag, cov, cover_tests)
         if feature:
             c.append(Check(removed_guards.NAME, lambda: removed_guards.check(adapter, feature)))
         c.append(Check("traceability", lambda: traceability.check(adapter, feature)))
