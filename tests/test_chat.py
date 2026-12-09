@@ -295,7 +295,6 @@ def test_gate_summary_spec_diff_and_final_gate_parked(
     assert out.index("Struggles:") < out.index("Outcomes:")
     assert "Code map: - (WARN: no code map at docs/code-map.md)" in out
     assert 'Questions (answer by number; "ok" takes every default):\n  1. [parked] step 2' in out
-    # an assumption nothing states is a question of its own
     assert "\n  2. [decision] D1 (assumption, DEMO-E-001, logged by the implementer): bool" in out
     assert lines[-1].startswith("On request: the full summary (out/demo/final_summary.md)")
     assert r.af("finish", "demo", "--no-retro") == 0
