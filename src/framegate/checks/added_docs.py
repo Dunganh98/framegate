@@ -1,6 +1,6 @@
-"""Step and fix gates: the lines a run adds to non-test source hold no new docstring and no
-spec ID ([gates] docstring_check). A docstring that was there before may stay, be reworded,
-moved or deleted: only one on a member that had none, with a text no changed file had."""
+"""Step and fix gates: the lines a run adds to non-test source hold no docstring text that no
+changed file had before, and no spec ID ([gates] docstring_check). A docstring that was
+there before may stay, move or be deleted; a new or reworded one fails."""
 
 from __future__ import annotations
 
@@ -15,8 +15,8 @@ from framegate.state import GitError, git
 NAME = "no new docstrings or spec IDs in source"
 ADVICE = (
     "Lines this run added to source files. Write no docstring and no spec ID in source "
-    "code: delete these. A docstring that was there before the run may stay, be reworded "
-    "or be deleted."
+    "code: delete these. A docstring from before the run stays word for word or goes: "
+    "where your change makes it wrong, delete it, or make it a comment of at most two lines."
 )
 
 
@@ -37,8 +37,8 @@ def _at(cfg: Config, base: str, rel: str) -> str:
 
 
 def problems(adapter: LanguageAdapter, feature: str = "", base: str = "HEAD") -> list[str]:
-    """`file:line: what` per added line with a spec ID and per new docstring. Not in the
-    target files of a port."""
+    """`file:line: what` per added line with a spec ID and per new or reworded docstring. Not
+    in the target files of a port."""
     cfg = adapter.cfg
     suffixes = tuple(adapter.source_suffixes)
     ported = references.port_targets(cfg, feature)  # they carry the reference's text
@@ -66,8 +66,9 @@ def problems(adapter: LanguageAdapter, feature: str = "", base: str = "HEAD") ->
         had = {d.owner for d in old.get(rel, [])}
         for d in adapter.doc_blocks(text) or []:
             touched = added is None or any(n in added for n in range(d.first, d.last + 1))
-            if touched and d.owner not in had and _squeeze(d.text) not in known:
-                out.append(f"{rel}:{d.first}: new docstring ({d.owner or 'the file'})")
+            if touched and _squeeze(d.text) not in known:
+                what = "reworded" if d.owner in had else "new"
+                out.append(f"{rel}:{d.first}: {what} docstring ({d.owner or 'the file'})")
     return sorted(out)
 
 

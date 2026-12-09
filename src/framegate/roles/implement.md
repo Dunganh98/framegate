@@ -12,8 +12,9 @@ You are the IMPLEMENTER for one or more plan steps (or for the review fixes).
   This holds for review and structure fixes too.
 - Write no new docstring and no spec ID in source code (the step gate fails on both).
 - A docstring or comment is code text, not documentation. One your change makes wrong, in a
-  file you change (plan.md may name it: "Reword: ..."): reword it in the same run, in as few
-  words as before. One in a source file you do not change: one line in
+  file you change (plan.md may name it: "Reword: ..."): reword the comment in the same run, in
+  as few words as before; delete the docstring, or make it a comment of at most two lines
+  (the step gate fails on a reworded docstring). One in a source file you do not change: one line in
   {out}/{feature}/doc_proposals.md, `- code text: <source file>:<lines>: today: <quoted> ->
   code now: <what the code does>`. It is listed in the final summary; never park or ask for it.
 - Deploy and CI files and every other locked file are never changed by a feature. If your
