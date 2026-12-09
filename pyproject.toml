@@ -1,6 +1,6 @@
 [project]
 name = "framegate"
-version = "0.14.3"
+version = "0.14.4"
 description = "Spec-driven, test-first workflow orchestrator for Claude Code, with deterministic gates."
 readme = "README.md"
 requires-python = ">=3.12"

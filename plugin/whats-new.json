@@ -1,4 +1,5 @@
 {
+  "0.14.4": "the formatter's rewrite of old lines is proven the same code and not reviewed, lint fixes keep to the task's lines, a reworded docstring fails the step, and a structure fix is proven with the existing tests too.",
   "0.14.3": "decisions the spec does not state are logged as rows with a source, the reviewer judges them, and the final summary lists the ones only you can answer (framegate decide).",
   "0.14.2": "less code is written at write time and the simplify pass is gone; a project keeps its own Python, its environment gets only the framegate-pytest plugin.",
   "0.14.1": "agent runs log their tool calls and gates the failing tests per spec ID (framegate stats, retro); once your past decisions agree with the risk rating the final brief offers framegate auto on.",
