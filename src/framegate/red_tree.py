@@ -16,7 +16,8 @@ from collections import Counter
 from collections.abc import Callable
 
 from framegate.adapters.base import CheckResult, LanguageAdapter
-from framegate.state import log_event
+from framegate.config import Config
+from framegate.state import log_event, read_events
 
 #: under a lint / format / typecheck / imports check: the findings that are not the task's
 LEFT_OUT = "not on the task's own lines (left out)"
@@ -26,8 +27,39 @@ OLD = "old formatting outside the task's lines (left as it is)"
 def log_debt(adapter: LanguageAdapter, feature: str) -> None:
     beyond = getattr(adapter, "format_beyond", None) or {}
     left = dict(getattr(adapter, "format_left", None) or {})
-    if beyond or left:
-        log_event(adapter.cfg, feature, "format_debt", files=beyond, left=left)
+    odd = list(getattr(adapter, "format_unproven", None) or ())
+    if beyond or left or odd:
+        log_event(adapter.cfg, feature, "format_debt", files=beyond, left=left, unproven=odd)
+
+
+def formatted_note(cfg: Config, feature: str) -> str:
+    lines: dict[str, int] = {}
+    apart: set[str] = set()
+    odd: set[str] = set()
+    for e in read_events(cfg, feature):
+        if e.get("kind") == "format_debt":
+            for f, n in (e.get("files") or {}).items():
+                lines[f] = max(lines.get(f, 0), int(n or 0))
+            odd.update(e.get("unproven") or [])
+        elif e.get("kind") == "format_commit":
+            apart.update(e.get("files") or [])
+    if not lines and not apart and not odd:
+        return ""
+    listed = ", ".join(
+        f"{f} ({lines[f]} lines)" if f in lines else f for f in sorted({*lines, *apart})
+    )
+    note = (
+        "\n\nThe formatter rewrote old lines of these files (same code, by design: never a "
+        f"finding, never ask to revert them; committed apart as `{feature}: format ...` where "
+        "they do not touch the task's lines; read them only when the task's own changes do "
+        f"not explain a failure): {listed or 'none'}."
+    )
+    if odd:
+        note += (
+            " Not proven the same code after formatting (read the formatter's changes there "
+            f"as code changes): {', '.join(sorted(odd))}."
+        )
+    return note
 
 
 def _path_regex(adapter: LanguageAdapter) -> re.Pattern[str]:

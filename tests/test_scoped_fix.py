@@ -2,66 +2,66 @@ from __future__ import annotations
 
 import pathlib
 
+import pytest
+
 from conftest import DemoRepo, git
-from framegate import gates, red_tree, report, scoped_fix, task_base
+from framegate import red_tree, report, scoped_fix
 from framegate.adapters import get_adapter
+from framegate.adapters.python import PythonAdapter
 from framegate.config import load_config
+from framegate.state import log_event
 
 REL = "src/demo/__init__.py"
 
 
-def start(r: DemoRepo, old: str) -> pathlib.Path:
+def test_the_formatter_formats_the_file_whole_and_proves_the_same_code(
+    demo_repo: DemoRepo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = demo_repo
     src = r.root / REL
-    src.write_text(src.read_text(encoding="utf-8") + old, "utf-8")
+    src.write_text(src.read_text(encoding="utf-8") + "\n\nOLD = [1,\n       2]\n", "utf-8")
     git(r.root, "add", "src")
     git(r.root, "commit", "-qm", "debt from before the task")
     assert r.af("approve-spec", "demo") == 0
-    return src
-
-
-def test_the_format_fix_leaves_old_lines_as_they_are(demo_repo: DemoRepo) -> None:
-    src = start(demo_repo, "\n\nOLD = [1,\n       2]\n")
-    adapter = get_adapter(load_config(demo_repo.root))
+    adapter = get_adapter(load_config(r.root))
     src.write_text(src.read_text(encoding="utf-8") + "\n\nNEW = [3,\n       4]\n", "utf-8")
-    assert "(changed lines only)" in adapter.format_fix("spec-approved/demo")
-    text = src.read_text(encoding="utf-8")
-    assert "OLD = [1,\n       2]" in text and "NEW = [3, 4]" in text
-    assert adapter.format_left == {REL: 2} and adapter.format_beyond == {}
-    assert task_base.task_base(adapter, "spec-approved/demo") == "spec-approved/demo"
-
-    fmt = next(c for c in gates.lint_checks(adapter, "demo") if c.name == "format").run()
-    assert fmt.status == "PASS" and red_tree.OLD in fmt.summary
     adapter.format_fix("spec-approved/demo")
-    assert src.read_text(encoding="utf-8") == text and adapter.format_left == {REL: 2}
+    text = src.read_text(encoding="utf-8")
+    assert "OLD = [1, 2]" in text and "NEW = [3, 4]" in text
+    assert adapter.format_beyond == {REL: 2} and not adapter.format_unproven
 
+    monkeypatch.setattr(PythonAdapter, "same_code", staticmethod(lambda one, other: False))
+    src.write_text(text + "\n\nMORE = [5,\n        6]\n", "utf-8")
+    adapter.format_fix("spec-approved/demo")
+    assert "MORE = [5, 6]" in src.read_text(encoding="utf-8")
+    assert list(adapter.format_unproven) == [REL]
     red_tree.log_debt(adapter, "demo")
+    note = red_tree.formatted_note(adapter.cfg, "demo")
+    assert "Not proven the same code after formatting" in note and REL in note
+
+
+def test_the_reviewers_note_and_the_facts_list_what_the_gates_did(demo_repo: DemoRepo) -> None:
+    cfg = load_config(demo_repo.root)
+    assert red_tree.formatted_note(cfg, "demo") == ""
+    log_event(cfg, "demo", "format_debt", files={"src/a.py": 20}, left={"src/b.py": 3})
+    note = red_tree.formatted_note(cfg, "demo")
+    assert "src/a.py (20 lines)" in note and "do not explain a failure" in note
+    assert "Not proven" not in note
     events = [e for e in demo_repo.events() if e["kind"] == "format_debt"]
-    assert events[-1]["left"] == {REL: 2}
     facts = report.final_facts("demo", [], {}, events, [], "", "")
-    assert "## Old lint and format debt in the task's files: 1 file(s)" in facts
-    assert f"- {REL}: 2 line(s)" in facts and "suggested follow-up" in facts
+    assert "## Old lint findings in the task's files: 1 file(s)" in facts
+    assert "- src/b.py: 3 line(s)" in facts and "suggested follow-up" in facts
 
 
-def test_a_file_whose_indentation_the_formatter_changes_is_formatted_whole(
-    demo_repo: DemoRepo,
-) -> None:
-    src = start(demo_repo, "\n\ndef pick(a):\n  if a:\n    b = 1\n    return b\n  return 2\n")
-    adapter = get_adapter(load_config(demo_repo.root))
-    src.write_text(src.read_text(encoding="utf-8").replace("  return 2", "  return 3"), "utf-8")
-    adapter.format_fix("spec-approved/demo")
-    text = src.read_text(encoding="utf-8")
-    assert "    if a:\n        b = 1\n        return b\n    return 3\n" in text
-    assert adapter.format_beyond == {REL: 3} and adapter.format_left == {}
-
-
-def test_a_partly_indented_file_is_other_code() -> None:
+def test_the_same_python_code() -> None:
     old = "def f(a):\n  if a:\n    b = 1\n    return b\n  return 2\n"
     new = "def f(a):\n    if a:\n        b = 1\n        return b\n    return 2\n"
     part = "def f(a):\n  if a:\n    b = 1\n    return b\n    return 2\n"
     assert scoped_fix.merge_scoped(old, new, {5}) == part
-    assert scoped_fix.same_python(old, new) and not scoped_fix.same_python(part, new)
-    assert scoped_fix.same_python("x = 'a'\ny = [1,\n 2]\n", 'x = "b"\ny = [1, 2]\n')
+    assert scoped_fix.same_python(new, old) and not scoped_fix.same_python(part, new)
+    assert scoped_fix.same_python('x = "b"\ny = [1, 2]\n', "x = 'a'\ny = [1,\n 2]\n")
     assert not scoped_fix.same_python("def f(:\n", "x = 1\n")
+    assert scoped_fix.same_python("x = 1\n", "def f(:\n")  # the input does not parse: not known
 
 
 def test_a_lint_fix_that_rewrites_an_old_line_is_dropped(tmp_path: pathlib.Path) -> None:

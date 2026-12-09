@@ -306,17 +306,21 @@ Why: a rule that can be checked is a check, not guideline text, and the implemen
 project's CI rules before the pull request does.
 
 **Format and lint fixes before checking** (`[gates] format_fix`; `format_split.py`). The gates apply
-the formatter and the linter's safe fixes to the changed files first, on the task's own lines only
-(Python and .NET; `scoped_fix.py`). A formatter change on an old line is not kept. A lint fix that
-rewrites an old line is dropped for the whole file, because half a fix can break the code. The format
-check leaves such a file out, the old lines are counted, and the final facts list them as a suggested
-follow-up. A file whose indentation the formatter changes is formatted whole (Python: the merged file
-must parse to the same code).
-Why: a formatting slip costs no attempt; old debt is not the task's, and a gate that rewrote old
-lines changed code nobody reviewed (a signature the spec called unchanged).
-A generic adapter formats a file whole: old lines the formatter rewrote go into a commit of their own
-and are counted for the summary; a file whose task lines and formatted lines touch stays whole in the
-task's commit.
+the formatter and the linter's safe fixes to the changed files first.
+- The formatter formats a file whole. Lines it rewrote outside the task's own lines go into a commit
+  of their own and are counted. Both reviewers are told the count and do not review those lines; they
+  read them only when the task's own changes do not explain a failure. Python: the formatted file must
+  parse to the same code as before; a file where it does not is named to the reviewers as a code
+  change.
+- A lint fix changes code, not layout, so it is kept only on the task's own lines (Python;
+  `scoped_fix.py`). A fix that would rewrite an old line is dropped for the whole file, because half a
+  fix can break the code. The old findings are counted and the final facts list them as a suggested
+  follow-up.
+- .NET keeps only the formatter's changes on the task's lines.
+
+Why: a formatting slip costs no attempt, and the task's commit shows the task's lines only. A lint fix
+on old lines changed code nobody reviewed (a signature the spec called unchanged).
+The limit: a file whose task lines and formatted lines touch stays whole in the task's commit.
 
 **Step gate notes** (`checks/step_notes.py`). A green step gate adds notes for the next runs and the
 reviewer: lines of the changed functions that no test of the task runs (Python), and untouched

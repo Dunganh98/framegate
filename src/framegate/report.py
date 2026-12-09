@@ -306,11 +306,11 @@ def final_facts(
             left.update({str(k): int(v) for k, v in (e.get("left") or {}).items()})
     apart = {str(f) for e in ev if e.get("kind") == "format_commit" for f in e.get("files") or []}
     if left:
-        out += ["", f"## Old lint and format debt in the task's files: {len(left)} file(s)", ""]
+        out += ["", f"## Old lint findings in the task's files: {len(left)} file(s)", ""]
         out.append(
-            "The gates' lint and format fixes touched the task's own lines only. Old lines of "
-            "these files still fail the linter or the formatter: a suggested follow-up, not "
-            "part of this task. Say so in one line of the summary:"
+            "The linter's fixes would have rewritten old lines of these files, so the gates "
+            "applied none there: the old findings stay, a suggested follow-up, not part of "
+            "this task. Say so in one line of the summary:"
         )
         out += [f"- {name}: {n} line(s)" for name, n in sorted(left.items())]
     if debt:

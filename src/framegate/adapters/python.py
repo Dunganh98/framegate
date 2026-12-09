@@ -204,7 +204,7 @@ class PythonAdapter(LanguageAdapter):
     name = "python"
     source_suffixes = (".py",)
     file_scoped_lint = True
-    line_scoped_format = True
+    lint_on_task_lines = True
     same_code = staticmethod(scoped_fix.same_python)
     line_suppression = r"#\s*(?:noqa|type:\s*ignore|pragma:\s*no\s*cover)\b"
     #: the runner's `line_scopes` of the mutation run under way (mutation_check sets it)

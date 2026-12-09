@@ -2569,6 +2569,7 @@ class Orchestrator:
             task += "\n\n" + LOOK_AROUND
         else:
             task = self.task_text("TEST_REVIEW", feature, **extra)
+        task += red_tree.formatted_note(self.cfg, feature)
         self.agent("TEST_REVIEW", feature, prog, task, role="test_review")
         self.collect_questions(feature, "TEST_REVIEW", "test reviewer")
         review = self.read_test_review(feature, keep_round=rnd + 1)
@@ -2646,6 +2647,7 @@ class Orchestrator:
         )
         (self.fdir(feature) / "test_review.md").unlink(missing_ok=True)
         task = self.task_text("TEST_REVIEW", feature, round="1", rounds="1", note=note)
+        task += red_tree.formatted_note(self.cfg, feature)
         self.agent("TEST_REVIEW", feature, prog, task, role="test_review")
         self.collect_questions(feature, "TEST_REVIEW", "test reviewer")
         review = self.read_test_review(feature)
@@ -3315,27 +3317,6 @@ class Orchestrator:
         names = [c.name for c in run.cases or [] if c.outcome in ("failed", "error")]
         return names or [f"review tests ({run.status}, no per-test report)"]
 
-    def formatted_note(self, feature: str) -> str:
-        """For the reviewer: the files whose old lines the formatter rewrote (by design)."""
-        lines: dict[str, int] = {}
-        apart: set[str] = set()
-        for e in read_events(self.cfg, feature):
-            if e.get("kind") == "format_debt":
-                for f, n in (e.get("files") or {}).items():
-                    lines[f] = max(lines.get(f, 0), int(n or 0))
-            elif e.get("kind") == "format_commit":
-                apart.update(e.get("files") or [])
-        if not lines and not apart:
-            return ""
-        listed = ", ".join(
-            f"{f} ({lines[f]} lines)" if f in lines else f for f in sorted({*lines, *apart})
-        )
-        return (
-            "\n\nThe formatter rewrote old lines of these files (by design: never a finding, "
-            f"never ask to revert them; committed apart as `{feature}: format ...` where they "
-            f"do not touch the task's lines): {listed}."
-        )
-
     def move_review_probes(self, feature: str, run: TestRun | None) -> None:
         """A new review test file whose tests all pass backs no finding (a finding is a
         failing test): moved to {out}/<f>/review_probes/. A new file with passing and failing
@@ -3400,7 +3381,8 @@ class Orchestrator:
                     + ". Read that code against the report and write a failing test where "
                     "it is still wrong."
                 )
-            task += self.formatted_note(feature) + self.gate_notes_context(feature, True)
+            task += red_tree.formatted_note(self.cfg, feature)
+            task += self.gate_notes_context(feature, True)
             self.agent("REVIEW", feature, prog, task)
             self.collect_questions(feature, "REVIEW", "adversarial reviewer")
             self.take_structure_findings(feature, prog)

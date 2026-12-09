@@ -11,7 +11,6 @@ from conftest import DemoRepo, git
 from framegate import gates, red_tree, risk, task_base
 from framegate.adapters import get_adapter
 from framegate.adapters.base import CheckResult, changed_lines, keep_suppressed
-from framegate.adapters.python import PythonAdapter
 from framegate.checks import structure
 from framegate.config import load_config
 
@@ -43,7 +42,6 @@ def test_a_format_check_does_not_name_a_file_left_unformatted(demo_repo: DemoRep
 def test_sizes_and_risk_counts_use_the_formatted_start(
     demo_repo: DemoRepo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(PythonAdapter, "line_scoped_format", False)  # a whole-file formatter
     r = demo_repo
     for mod in (structure, risk):  # the feature starts after the debt
         monkeypatch.setattr(mod, "base_ref", lambda adapter, feature: "spec-approved/demo")

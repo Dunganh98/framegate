@@ -642,6 +642,11 @@ class LanguageAdapter(abc.ABC):
     #: set by format_files: file -> old lines a fix wanted to rewrite and did not
     format_left: Mapping[str, int] = MappingProxyType({})
 
+    #: the linter's safe fixes are kept only where they rewrite no line from before the task
+    lint_on_task_lines: ClassVar[bool] = False
+    #: set by format_files: the files whose formatted text same_code does not call the same
+    format_unproven: Sequence[str] = ()
+
     def same_code(self, one: str, other: str) -> bool:
         return True
 
@@ -718,8 +723,11 @@ class LanguageAdapter(abc.ABC):
         files = sorted(f for f in changed if path_matches(f, allowed))
         return self.format_files(files, base_ref)
 
-    def fix_commands(self, files: Sequence[str]) -> tuple[list[list[str]], list[list[str]]]:
-        """(the linter's safe fixes, the formatter) for `files`, as format_files runs them."""
+    def fix_commands(
+        self, files: Sequence[str], task: bool = False
+    ) -> tuple[list[list[str]], list[list[str]]]:
+        """(the linter's safe fixes, the formatter) for `files`, as format_files runs them.
+        With lint_on_task_lines the lint fixes only for a `task` (its lines are known)."""
         if not files:
             return [], []
         fmt = (
@@ -727,24 +735,26 @@ class LanguageAdapter(abc.ABC):
             if self.format_fix_enabled()
             else []
         )
-        return self.lint_fix_commands(list(files)), fmt
+        own = task or not self.lint_on_task_lines
+        return (self.lint_fix_commands(list(files)) if own else []), fmt
 
     def format_files(self, files: Sequence[str], base_ref: str | None = None) -> str:
         """Apply the linter's safe fixes to `files` (lint_fix_commands), then format them
         with the adapter's formatter (format_fix_enabled). `files`: posix, relative to the
         root; other suffixes and missing files are left out. With line_scoped_format and a
-        base_ref, only the changes on lines changed since base_ref are kept, and a lint fix
-        that rewrites another line is dropped for the file (format_left). Returns a note.
-        Sets format_beyond: file -> old lines rewritten (the file was formatted whole)."""
+        base_ref, only the formatter's changes on lines changed since base_ref are kept.
+        With lint_on_task_lines a lint fix that rewrites another line is dropped for the
+        file (format_left). Sets format_beyond: file -> old lines the formatter rewrote, and
+        format_unproven. Returns a note."""
         self.format_beyond = {}
-        self.format_kept, self.format_left = {}, {}
+        self.format_kept, self.format_left, self.format_unproven = {}, {}, ()
         files = [
             f
             for f in files
             if (self.root / f).is_file()
             and (not self.source_suffixes or f.endswith(self.source_suffixes))
         ]
-        lint, fmt = self.fix_commands(files)
+        lint, fmt = self.fix_commands(files, bool(base_ref))
         cmds = [*lint, *fmt]
         if not cmds:
             return ""
@@ -755,7 +765,8 @@ class LanguageAdapter(abc.ABC):
         failed = []
         for cmd in lint:  # exits non-zero on what it cannot fix: the lint check reports that
             run_command(cmd, self.root, env=self.tool_env(), timeout=900)
-        left = after_lint(self.root, before, task_lines) if scoped else {}
+        own = scoped or (self.lint_on_task_lines and bool(base_ref))
+        left = after_lint(self.root, before, task_lines) if own else {}
         for cmd in fmt:
             code, out = run_command(cmd, self.root, env=self.tool_env(), timeout=900)
             if code != 0:
@@ -765,17 +776,19 @@ class LanguageAdapter(abc.ABC):
             if kept := keep_suppressed_file(path, old, keep):
                 self.format_kept = {**self.format_kept, f: kept}
             new = path.read_bytes()
-            lines = task_lines.get(f) if new != old else None
-            if lines is None:
-                continue
             try:
                 was, now = old.decode("utf-8"), new.decode("utf-8")
             except UnicodeDecodeError:
                 continue
+            if new != old and not self.same_code(now, was):
+                self.format_unproven = [*self.format_unproven, f]
+            lines = task_lines.get(f) if new != old else None
+            if lines is None:
+                continue
             n = lines_beyond(was, now, lines)
-            if scoped and self.same_code(merged := merge_scoped(was, now, lines), now):
-                path.write_bytes(merged.encode("utf-8"))
-                left[f] = left.get(f, 0) + (n if merged != now else 0)
+            if scoped:
+                path.write_bytes(merge_scoped(was, now, lines).encode("utf-8"))
+                left[f] = left.get(f, 0) + n
             elif n:
                 self.format_beyond = {**self.format_beyond, f: n}
         self.format_left = {f: n for f, n in left.items() if n}

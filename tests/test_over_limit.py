@@ -102,14 +102,10 @@ def test_a_longer_file_over_the_limit_is_deferred_once_and_never_asked(demo_repo
     assert again == {} and len(deferred.read(cfg)[0]) == 1
 
 
-def test_spec_time_sizes_are_counted_as_the_gates_format(
-    demo_repo: DemoRepo, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_spec_time_sizes_are_counted_as_the_gates_format(demo_repo: DemoRepo) -> None:
     """Seen live: 598 lines at spec time, "it had 622 lines before" at the final gate."""
     from framegate import task_base
-    from framegate.adapters.python import PythonAdapter
 
-    monkeypatch.setattr(PythonAdapter, "line_scoped_format", False)  # a whole-file formatter
     r = demo_repo
     adapter = get_adapter(load_config(r.root))
     src = r.root / REL

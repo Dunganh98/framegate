@@ -1,6 +1,6 @@
 """Formatting debt in a commit of its own.
 
-An adapter without line_scoped_format formats a changed file whole: old formatting debt is
+The gates format a changed file whole (adapters.base.format_files): old formatting debt is
 fixed with the task. Seen live: in a one-line bug fix the reviewer saw ~70 restyled lines,
 asked to revert them, and the next gate formatted them again, twice. So before the task's
 commit, each such file gets a commit of its own: the last commit's version run through the
@@ -58,8 +58,6 @@ def commit_format(
     committed so, files kept whole in the task's commit: the lines overlap). The working tree
     is as it was afterwards."""
     root = adapter.cfg.root
-    if adapter.line_scoped_format:
-        return [], []
     head = {f: b for f in files if (root / f).is_file() and (b := _head(adapter, f)) is not None}
     work = {f: (root / f).read_bytes() for f in head}
     debt = adapter.format_beyond

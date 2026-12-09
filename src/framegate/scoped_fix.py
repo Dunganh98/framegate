@@ -82,6 +82,10 @@ def _shape(text: str) -> str:
 
 def same_python(one: str, other: str) -> bool:
     try:
-        return _shape(one) == _shape(other)
+        want = _shape(other)
+    except (SyntaxError, ValueError):
+        return True
+    try:
+        return _shape(one) == want
     except (SyntaxError, ValueError):
         return False
