@@ -2410,8 +2410,7 @@ class Orchestrator:
         later gate."""
         try:
             note = self.adapter.format_files(self.changed_tests(), "HEAD")
-            if self.adapter.format_beyond:
-                log_event(self.cfg, feature, "format_debt", files=self.adapter.format_beyond)
+            red_tree.log_debt(self.adapter, feature)
         except Exception as e:  # the format check still reports it
             note = f"skipped ({type(e).__name__}: {e})"
         if note:

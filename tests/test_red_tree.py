@@ -11,6 +11,7 @@ from conftest import DemoRepo, git, marker
 from framegate import config_change, gates, red_tree, redo, task_base
 from framegate.adapters import get_adapter
 from framegate.adapters.base import CheckResult, changed_lines, lines_beyond
+from framegate.adapters.python import PythonAdapter
 from framegate.checks import frame_diff
 from framegate.config import load_config, parse_config
 from framegate.orchestrator import EXIT_GATE, Orchestrator
@@ -114,8 +115,9 @@ def test_the_record_is_on_for_a_bug_fix_only_unless_the_config_says(demo_repo: D
 
 
 def test_formatting_debt_in_a_touched_file_is_fixed_with_the_work_and_counted(
-    demo_repo: DemoRepo,
+    demo_repo: DemoRepo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(PythonAdapter, "line_scoped_format", False)  # a whole-file formatter
     r = demo_repo
     src = r.root / "src" / "demo" / "__init__.py"
     src.write_text(src.read_text(encoding="utf-8") + "\n\nOLD = [1,\n       2]\n", "utf-8")

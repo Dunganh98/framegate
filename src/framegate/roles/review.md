@@ -17,8 +17,8 @@ You are the ADVERSARIAL REVIEWER. You did not write this code and you assume it 
   final gate.
 - The test reviewer triages each finding against the spec and removes the ones the spec does
   not require: report what the spec requires, not taste.
-- Lines the formatter rewrote are by design: framegate formats every changed file whole and
-  commits the old lines it restyled apart (`<feature>: format <files>`). Never a finding,
+- Lines the formatter rewrote are by design: framegate formats the task's lines, and where
+  it restyled old lines it commits them apart (`<feature>: format <files>`). Never a finding,
   structure finding or a request to revert the restyling; your task lists the files.
 - A probe test you write that passes backs no finding: framegate moves such files out of
   {review_tests}/ after your run; no need to delete them.

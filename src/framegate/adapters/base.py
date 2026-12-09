@@ -14,8 +14,9 @@ import re
 import shutil
 import subprocess
 import xml.etree.ElementTree as ET
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any, ClassVar
 
 from framegate import procs
@@ -29,6 +30,7 @@ from framegate.agent_commands import (
 from framegate.config import GATE_COMMAND_KEYS, Config
 from framegate.doc_blocks import Doc
 from framegate.moved import moved_lines, moved_note
+from framegate.scoped_fix import after_lint, lines_beyond, merge_scoped
 from framegate.state import GitError
 
 READ_TOOLS = ["Read", "Glob", "Grep"]
@@ -412,40 +414,6 @@ def changed_lines(cfg: Config, base_ref: str, rel: str) -> set[int] | None:
     return {n for a, b in diff_hunks(diff) for n in range(a, b + 1)}
 
 
-def lines_beyond(before: str, after: str, lines: set[int]) -> int:
-    """How many lines of `before` a formatter rewrote (`after` is its output) outside
-    `lines` (1-based lines of `before`: the ones the task changed). That is formatting
-    debt from before the task, fixed with it."""
-    import difflib
-
-    a, b = before.splitlines(keepends=True), after.splitlines(keepends=True)
-    count = 0
-    for tag, i1, i2, _, _ in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
-        if tag == "equal":
-            continue
-        if i2 > i1:
-            count += sum(1 for k in range(i1 + 1, i2 + 1) if k not in lines)
-        elif i1 not in lines and i1 + 1 not in lines:  # lines put in between two old ones
-            count += 1
-    return count
-
-
-def merge_scoped(before: str, after: str, lines: set[int]) -> str:
-    """`after` (a formatter's output for `before`) applied only where it touches `lines` (1-based
-    lines of `before`): formatting a changed file must not reformat the code nobody touched."""
-    import difflib
-
-    a, b = before.splitlines(keepends=True), after.splitlines(keepends=True)
-    out: list[str] = []
-    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
-        if tag == "replace" and i2 - i1 == j2 - j1:  # line for line (e.g. re-indented block)
-            out += [b[j1 + k] if i1 + k + 1 in lines else a[i1 + k] for k in range(i2 - i1)]
-            continue
-        touched = range(i1 + 1, i2 + 1) if i2 > i1 else range(i1, i1 + 2)
-        out += b[j1:j2] if tag != "equal" and any(k in lines for k in touched) else a[i1:i2]
-    return "".join(out)
-
-
 def _code(line: str, start: int) -> str:
     return re.sub(r"[\s'\"]", "", line[:start])
 
@@ -671,6 +639,11 @@ class LanguageAdapter(abc.ABC):
     line_suppression: ClassVar[str] = ""
     #: set by format_files: file -> first lines of the statements left unformatted for that
     format_kept: dict[str, list[int]] = {}  # noqa: RUF012 (replaced per call, not changed)
+    #: set by format_files: file -> old lines a fix wanted to rewrite and did not
+    format_left: Mapping[str, int] = MappingProxyType({})
+
+    def same_code(self, one: str, other: str) -> bool:
+        return True
 
     #: how a comment line starts (framegate uses leaves such lines out)
     comment_prefixes: ClassVar[tuple[str, ...]] = ("#", "//")
@@ -725,9 +698,9 @@ class LanguageAdapter(abc.ABC):
         """Before the checks of a gate: format the source files changed since base_ref, so a
         formatting slip costs no implementer attempt, and the changed review tests (the frame
         exceptions: written by the reviewer, which nobody formats otherwise and the implementer
-        may not edit). Frozen tests are never touched. A changed file is formatted whole: old
-        formatting debt in it is fixed with the work (format_beyond counts those lines for
-        the final summary). The linter's safe fixes are applied first (lint_fix_commands).
+        may not edit). Frozen tests are never touched. With line_scoped_format the fixes
+        touch the task's lines only (format_left counts the old lines left); else the file
+        is formatted whole (format_beyond). The linter's safe fixes come first.
         Returns a one-line note ("" = nothing)."""
         self.format_beyond = {}
         if not base_ref:
@@ -760,11 +733,11 @@ class LanguageAdapter(abc.ABC):
         """Apply the linter's safe fixes to `files` (lint_fix_commands), then format them
         with the adapter's formatter (format_fix_enabled). `files`: posix, relative to the
         root; other suffixes and missing files are left out. With line_scoped_format and a
-        base_ref, only the changes on lines changed since base_ref are kept. Returns a note.
-        Sets format_beyond: file -> lines rewritten that were not changed since base_ref
-        (debt from before the task, fixed with it)."""
+        base_ref, only the changes on lines changed since base_ref are kept, and a lint fix
+        that rewrites another line is dropped for the file (format_left). Returns a note.
+        Sets format_beyond: file -> old lines rewritten (the file was formatted whole)."""
         self.format_beyond = {}
-        self.format_kept = {}
+        self.format_kept, self.format_left = {}, {}
         files = [
             f
             for f in files
@@ -780,10 +753,12 @@ class LanguageAdapter(abc.ABC):
         before = {f: (self.root / f).read_bytes() for f in files} if base_ref or keep else {}
         task_lines = {f: changed_lines(self.cfg, base_ref, f) for f in before} if base_ref else {}
         failed = []
-        for cmd in cmds:
+        for cmd in lint:  # exits non-zero on what it cannot fix: the lint check reports that
+            run_command(cmd, self.root, env=self.tool_env(), timeout=900)
+        left = after_lint(self.root, before, task_lines) if scoped else {}
+        for cmd in fmt:
             code, out = run_command(cmd, self.root, env=self.tool_env(), timeout=900)
-            # a lint fix exits non-zero on what it cannot fix: the lint check reports that
-            if code != 0 and cmd not in lint:
+            if code != 0:
                 failed.append(f"{cmd[0]} exit {code}: {out.strip().splitlines()[-1:] or ''}")
         for f, old in before.items():
             path = self.root / f
@@ -797,10 +772,13 @@ class LanguageAdapter(abc.ABC):
                 was, now = old.decode("utf-8"), new.decode("utf-8")
             except UnicodeDecodeError:
                 continue
-            if scoped:
-                path.write_bytes(merge_scoped(was, now, lines).encode("utf-8"))
-            elif n := lines_beyond(was, now, lines):
+            n = lines_beyond(was, now, lines)
+            if scoped and self.same_code(merged := merge_scoped(was, now, lines), now):
+                path.write_bytes(merged.encode("utf-8"))
+                left[f] = left.get(f, 0) + (n if merged != now else 0)
+            elif n:
                 self.format_beyond = {**self.format_beyond, f: n}
+        self.format_left = {f: n for f, n in left.items() if n}
         note = f"{'formatted' if fmt else 'lint fixes in'} {len(files)} changed file(s)" + (
             " (changed lines only)" if scoped else ""
         )

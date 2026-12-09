@@ -12,6 +12,7 @@ from conftest import DemoRepo, git
 from framegate import format_split, gates, procs
 from framegate.adapters import get_adapter
 from framegate.adapters.base import Check, CheckResult, TestCase, TestRun, uncovered_lines
+from framegate.adapters.python import PythonAdapter
 from framegate.config import load_config
 from framegate.orchestrator import Orchestrator
 from framegate.retro import run_health
@@ -92,7 +93,10 @@ def test_retro_lists_the_slowest_checks_and_the_exits() -> None:
     assert run_health([]) == []
 
 
-def test_old_lines_the_formatter_rewrote_are_committed_apart(demo_repo: DemoRepo) -> None:
+def test_old_lines_the_formatter_rewrote_are_committed_apart(
+    demo_repo: DemoRepo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(PythonAdapter, "line_scoped_format", False)  # a whole-file formatter
     r = demo_repo
     path = r.root / SRC
     path.write_text(path.read_text(encoding="utf-8") + "\n\nOLD = [1,\n       2]\n", "utf-8")
@@ -113,8 +117,9 @@ def test_old_lines_the_formatter_rewrote_are_committed_apart(demo_repo: DemoRepo
 
 
 def test_task_lines_touching_the_formatted_ones_stay_in_the_task_commit(
-    demo_repo: DemoRepo,
+    demo_repo: DemoRepo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(PythonAdapter, "line_scoped_format", False)  # a whole-file formatter
     r = demo_repo
     path = r.root / SRC
     path.write_text(path.read_text(encoding="utf-8") + "\n\nOLD = [1,\n       2]\n", "utf-8")

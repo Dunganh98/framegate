@@ -693,7 +693,7 @@ def lint_checks(adapter: LanguageAdapter, feature: str) -> list[Check]:
     def scoped(check: Check) -> CheckResult:
         res = check.run()
         if check.name == GATE_NAMES["format"]:  # format_files left them so on purpose
-            res = red_tree.without_files(adapter, res, set(adapter.format_kept), KEPT_NOTE)
+            res = red_tree.left_as_is(adapter, res, KEPT_NOTE)
         changed = task_files(adapter, feature)
         if changed is None:
             return res
@@ -977,8 +977,8 @@ def gate_report(
         note = f"skipped ({type(e).__name__}: {e})"
     if note:
         emit(f"Format fix: {note}")
-    if scope != "idle" and getattr(adapter, "format_beyond", None):
-        log_event(adapter.cfg, feature, "format_debt", files=adapter.format_beyond)
+    if scope != "idle":
+        red_tree.log_debt(adapter, feature)
     for check in checks(adapter, feature, scope, skip_mutation, exp, cover_base, steps):
         t0 = time.monotonic()
         blockers = red_blockers(failed) if check.needs_green else []

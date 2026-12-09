@@ -16,9 +16,18 @@ from collections import Counter
 from collections.abc import Callable
 
 from framegate.adapters.base import CheckResult, LanguageAdapter
+from framegate.state import log_event
 
 #: under a lint / format / typecheck / imports check: the findings that are not the task's
 LEFT_OUT = "not on the task's own lines (left out)"
+OLD = "old formatting outside the task's lines (left as it is)"
+
+
+def log_debt(adapter: LanguageAdapter, feature: str) -> None:
+    beyond = getattr(adapter, "format_beyond", None) or {}
+    left = dict(getattr(adapter, "format_left", None) or {})
+    if beyond or left:
+        log_event(adapter.cfg, feature, "format_debt", files=beyond, left=left)
 
 
 def _path_regex(adapter: LanguageAdapter) -> re.Pattern[str]:
@@ -79,6 +88,11 @@ def without_files(
         return res
     note = f"{why}: {dropped} file(s)"
     return CheckResult("FAIL", "\n".join(kept), note) if named else CheckResult("PASS", "", note)
+
+
+def left_as_is(adapter: LanguageAdapter, res: CheckResult, kept: str) -> CheckResult:
+    res = without_files(adapter, res, set(adapter.format_kept), kept)
+    return without_files(adapter, res, set(adapter.format_left), OLD)
 
 
 def in_changed(

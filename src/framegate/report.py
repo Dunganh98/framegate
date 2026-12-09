@@ -298,11 +298,21 @@ def final_facts(
         out.append(f"- valid findings fixed: {', '.join(fixed[-1].get('tests') or [])}")
 
     debt: dict[str, int] = {}
+    left: dict[str, int] = {}
     for e in ev:
         if e.get("kind") == "format_debt":
             for name, n in (e.get("files") or {}).items():
                 debt[str(name)] = debt.get(str(name), 0) + int(n)
+            left.update({str(k): int(v) for k, v in (e.get("left") or {}).items()})
     apart = {str(f) for e in ev if e.get("kind") == "format_commit" for f in e.get("files") or []}
+    if left:
+        out += ["", f"## Old lint and format debt in the task's files: {len(left)} file(s)", ""]
+        out.append(
+            "The gates' lint and format fixes touched the task's own lines only. Old lines of "
+            "these files still fail the linter or the formatter: a suggested follow-up, not "
+            "part of this task. Say so in one line of the summary:"
+        )
+        out += [f"- {name}: {n} line(s)" for name, n in sorted(left.items())]
     if debt:
         out += ["", f"## Formatted beyond the task's lines: {len(debt)} file(s)", ""]
         out.append(

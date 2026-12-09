@@ -1,5 +1,4 @@
-"""Python adapter: pytest (+ the framegate `req` plugin), ruff, mypy, hypothesis, pytest-cov +
-diff-cover, mutmut."""
+"""Python adapter: pytest (with the `req` plugin), ruff, mypy, hypothesis, coverage, mutmut."""
 
 from __future__ import annotations
 
@@ -20,7 +19,7 @@ from typing import Any
 from urllib.parse import urlparse
 from urllib.request import url2pathname
 
-from framegate import __version__, doc_blocks, known_red, plugin_pkg, pytools
+from framegate import __version__, doc_blocks, known_red, plugin_pkg, pytools, scoped_fix
 from framegate.adapters import python_callers, python_env, python_port, python_probe, wsl
 from framegate.adapters.base import (
     Check,
@@ -71,7 +70,6 @@ _IMPORTORSKIP = re.compile(r"""importorskip\(\s*["']([\w.]+)["']""")
 
 
 def deselect_args(entries: Sequence[str]) -> list[str]:
-    """pytest options that leave out these test files / node ids."""
     return [a for e in entries for a in ("--deselect", e)]
 
 
@@ -206,6 +204,8 @@ class PythonAdapter(LanguageAdapter):
     name = "python"
     source_suffixes = (".py",)
     file_scoped_lint = True
+    line_scoped_format = True
+    same_code = staticmethod(scoped_fix.same_python)
     line_suppression = r"#\s*(?:noqa|type:\s*ignore|pragma:\s*no\s*cover)\b"
     #: the runner's `line_scopes` of the mutation run under way (mutation_check sets it)
     mutmut_scopes: Mapping[str, Any] = {}
