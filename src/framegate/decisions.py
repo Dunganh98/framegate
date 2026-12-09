@@ -23,12 +23,12 @@ KINDS = (
 SOURCES = ("task", "code", "docs", "answer")
 IMPLEMENTER, REVIEWER = "implementer", "reviewer"
 VERDICT = re.compile(
-    rf"^\s*[-*]\s*(D\d+)\s*:\s*(?:no source|source:\s*({'|'.join(SOURCES[:3])})\b\s*(.*?))\s*$",
+    rf"^\s*[-*]\s*(D\d+)\s*:\s*(?:no source|source:\s*({'|'.join(SOURCES[:3])})\b[\s,:]*(.*?))\s*$",
     re.I,
 )
 LINE = re.compile(rf"^\s*[-*]\s*({'|'.join(KINDS)})\s*\[([^\]]*)\]\s*:?\s*(.+?)\s*$", re.I)
-SOURCE = re.compile(rf"\s*\(source:\s*({'|'.join(SOURCES)})\b\s*(.*)\)$", re.I)
-NONE = re.compile(r"^\s*(?:decisions|assumptions)\s*:\s*none\b", re.I)
+SOURCE = re.compile(rf"\s*\(source:\s*({'|'.join(SOURCES)})\b[\s,:;]*(.*)\)[\s.;,]*$", re.I)
+NONE = re.compile(r"^\s*(?:[-*]\s*)?(?:decisions|assumptions)\s*:\s*none\b", re.I)
 
 
 @dataclass(frozen=True)

@@ -27,12 +27,12 @@ comment-history tests/test_publish.py 2
 docstring ci/check_rules.py 1
 docstring src/framegate/__init__.py 1
 docstring src/framegate/adapters/__init__.py 2
-docstring src/framegate/adapters/base.py 100
+docstring src/framegate/adapters/base.py 98
 docstring src/framegate/adapters/csharp.py 15
 docstring src/framegate/adapters/dotnet.py 32
 docstring src/framegate/adapters/generic.py 2
 docstring src/framegate/adapters/mutmut_runner.py 9
-docstring src/framegate/adapters/python.py 38
+docstring src/framegate/adapters/python.py 37
 docstring src/framegate/adapters/python_callers.py 2
 docstring src/framegate/adapters/python_env.py 4
 docstring src/framegate/adapters/python_port.py 11
@@ -95,7 +95,7 @@ docstring src/framegate/known_red.py 3
 docstring src/framegate/moved.py 1
 docstring src/framegate/newly_red.py 6
 docstring src/framegate/notify.py 3
-docstring src/framegate/orchestrator.py 150
+docstring src/framegate/orchestrator.py 148
 docstring src/framegate/pipeline.py 17
 docstring src/framegate/ported.py 9
 docstring src/framegate/preflight.py 15
@@ -217,7 +217,7 @@ docstring tests/test_target_repos.py 4
 docstring tests/test_unreached.py 1
 docstring tests/test_usage_limit.py 3
 docstring tests/test_uses.py 1
-file-size src/framegate/adapters/base.py 1185
+file-size src/framegate/adapters/base.py 1179
 file-size src/framegate/adapters/csharp.py 585
 file-size src/framegate/adapters/dotnet.py 1657
 file-size src/framegate/adapters/generic.py 424
@@ -232,7 +232,7 @@ file-size src/framegate/doc_proposals.py 490
 file-size src/framegate/doctor.py 570
 file-size src/framegate/followup.py 598
 file-size src/framegate/gates.py 1191
-file-size src/framegate/orchestrator.py 6316
+file-size src/framegate/orchestrator.py 6282
 file-size src/framegate/pipeline.py 593
 file-size src/framegate/preflight.py 518
 file-size src/framegate/probe.py 624

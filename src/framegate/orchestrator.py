@@ -42,6 +42,7 @@ from framegate import (
     defects,
     deferred,
     description,
+    dismissed,
     doc_proposals,
     env_gaps,
     followup,
@@ -68,7 +69,6 @@ from framegate.adapters.base import (
     LanguageAdapter,
     TestRun,
     run_command,
-    uncovered_lines,
 )
 from framegate.api_error import detect_api_error
 from framegate.checks import (
@@ -84,6 +84,7 @@ from framegate.checks import (
     scope_coverage,
     spec_lint,
     step_notes,
+    structure_cover,
     suspected_causes,
     test_lint,
     test_smells,
@@ -441,6 +442,7 @@ REPAIR_REVIEW = (
     "## The repair diff\n"
 )
 REPAIR_WHO = "repair review"
+ALWAYS_ASKED = (GATES_WHO, doc_proposals.WHO, REPAIR_WHO, dismissed.WHO)
 REPAIR_FILE = "repair_review.md"
 #: the question of an objection that stands after the one retry: the owner must choose
 REPAIR_ASK = (
@@ -2408,8 +2410,7 @@ class Orchestrator:
         later gate."""
         try:
             note = self.adapter.format_files(self.changed_tests(), "HEAD")
-            if self.adapter.format_beyond:
-                log_event(self.cfg, feature, "format_debt", files=self.adapter.format_beyond)
+            red_tree.log_debt(self.adapter, feature)
         except Exception as e:  # the format check still reports it
             note = f"skipped ({type(e).__name__}: {e})"
         if note:
@@ -2568,6 +2569,7 @@ class Orchestrator:
             task += "\n\n" + LOOK_AROUND
         else:
             task = self.task_text("TEST_REVIEW", feature, **extra)
+        task += red_tree.formatted_note(self.cfg, feature)
         self.agent("TEST_REVIEW", feature, prog, task, role="test_review")
         self.collect_questions(feature, "TEST_REVIEW", "test reviewer")
         review = self.read_test_review(feature, keep_round=rnd + 1)
@@ -2645,6 +2647,7 @@ class Orchestrator:
         )
         (self.fdir(feature) / "test_review.md").unlink(missing_ok=True)
         task = self.task_text("TEST_REVIEW", feature, round="1", rounds="1", note=note)
+        task += red_tree.formatted_note(self.cfg, feature)
         self.agent("TEST_REVIEW", feature, prog, task, role="test_review")
         self.collect_questions(feature, "TEST_REVIEW", "test reviewer")
         review = self.read_test_review(feature)
@@ -3314,27 +3317,6 @@ class Orchestrator:
         names = [c.name for c in run.cases or [] if c.outcome in ("failed", "error")]
         return names or [f"review tests ({run.status}, no per-test report)"]
 
-    def formatted_note(self, feature: str) -> str:
-        """For the reviewer: the files whose old lines the formatter rewrote (by design)."""
-        lines: dict[str, int] = {}
-        apart: set[str] = set()
-        for e in read_events(self.cfg, feature):
-            if e.get("kind") == "format_debt":
-                for f, n in (e.get("files") or {}).items():
-                    lines[f] = max(lines.get(f, 0), int(n or 0))
-            elif e.get("kind") == "format_commit":
-                apart.update(e.get("files") or [])
-        if not lines and not apart:
-            return ""
-        listed = ", ".join(
-            f"{f} ({lines[f]} lines)" if f in lines else f for f in sorted({*lines, *apart})
-        )
-        return (
-            "\n\nThe formatter rewrote old lines of these files (by design: never a finding, "
-            f"never ask to revert them; committed apart as `{feature}: format ...` where they "
-            f"do not touch the task's lines): {listed}."
-        )
-
     def move_review_probes(self, feature: str, run: TestRun | None) -> None:
         """A new review test file whose tests all pass backs no finding (a finding is a
         failing test): moved to {out}/<f>/review_probes/. A new file with passing and failing
@@ -3399,7 +3381,8 @@ class Orchestrator:
                     + ". Read that code against the report and write a failing test where "
                     "it is still wrong."
                 )
-            task += self.formatted_note(feature) + self.gate_notes_context(feature, True)
+            task += red_tree.formatted_note(self.cfg, feature)
+            task += self.gate_notes_context(feature, True)
             self.agent("REVIEW", feature, prog, task)
             self.collect_questions(feature, "REVIEW", "adversarial reviewer")
             self.take_structure_findings(feature, prog)
@@ -3469,7 +3452,8 @@ class Orchestrator:
                 r["verdict"] = "DEFERRED"
                 r["reason"] = f"{r['reason']}; only IDs of a parked step: fixed with its redo"
         remaining = [t for t in remaining if t not in deferred]
-        log_event(self.cfg, feature, "triage", findings=records, remaining=remaining)
+        asked = dismissed.ask(self.fdir(feature), records)
+        log_event(self.cfg, feature, "triage", findings=records, remaining=remaining, asked=asked)
         valid = sum(1 for r in records if r["verdict"] == "VALID")
         self.progress(
             feature,
@@ -3782,26 +3766,7 @@ class Orchestrator:
         return objections
 
     def structure_lines(self, feature: str, output: str) -> bool:
-        """Are all lines a diff-coverage output names as uncovered from the structure-fix
-        commits (git blame)?"""
-        commits = {
-            c
-            for e in read_events(self.cfg, feature)
-            if e.get("kind") == "structure_fixed"
-            for c in e.get("commits") or []
-        }
-        missing = uncovered_lines(output)
-        if not commits or not missing:
-            return False
-        for rel, lines in missing.items():
-            for n in sorted(lines):
-                try:
-                    blame = git(self.cfg, "blame", "--porcelain", "-L", f"{n},{n}", "--", rel)
-                except GitError:
-                    return False
-                if blame.split(" ", 1)[0] not in commits:
-                    return False
-        return True
+        return bool(structure_cover.only_structure(self.cfg, feature, output))
 
     def repair_final_src(self, feature: str, prog: dict[str, Any], failed: list[str]) -> bool:
         """The implementer fixes what the final gates found in the code. Its gate checks with
@@ -3970,13 +3935,14 @@ class Orchestrator:
         save_progress(self.cfg, feature, prog)
         if ok:
             head = git(self.cfg, "rev-parse", "HEAD").strip()
-            log_event(
-                self.cfg,
-                feature,
-                "structure_fixed",
-                findings=findings,
-                commits=git(self.cfg, "rev-list", f"{base}..{head}").split(),
-            )
+            commits = git(self.cfg, "rev-list", f"{base}..{head}").split()
+            kind = "structure_fixed" if commits else "structure_not_applied"
+            why = [] if commits else structure_cover.dropped(read_events(self.cfg, feature))
+            log_event(self.cfg, feature, kind, findings=findings, commits=commits, failed=why)
+            if not commits:
+                later = structure_cover.later(findings, why)
+                prog["deferred"] = [*(prog.get("deferred") or []), *later]
+                save_progress(self.cfg, feature, prog)
 
     def note_file_sizes(self, feature: str, prog: dict[str, Any]) -> None:
         """Every source file over [gates] max_file_lines that this feature made longer (the
@@ -4196,7 +4162,7 @@ class Orchestrator:
         tool = {
             i
             for i, item in enumerate(self.final_items(feature, prog), 1)
-            if item.startswith((f"[{GATES_WHO}] ", f"[{doc_proposals.WHO}] ", f"[{REPAIR_WHO}] "))
+            if item.startswith(tuple(f"[{w}] " for w in ALWAYS_ASKED))
         }
         return set(range(1, n + 1)) | tool
 

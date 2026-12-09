@@ -144,3 +144,15 @@ def test_a_row_with_an_unknown_kind_or_source_or_no_text_is_refused(
     with pytest.raises(ValueError):
         decisions.add(cfg, "f", kind, text, source)
     assert decisions.read(cfg, "f") == []
+
+
+def test_a_source_is_read_with_a_comma_after_it_and_a_full_stop_behind(
+    tmp_path: pathlib.Path,
+) -> None:
+    note = (
+        '## Decisions\n- NAME [FT-R-001]: an empty text too (source: task, FT-I-001 "non-empty").\n'
+    )
+    assert decisions.unlogged("## Step 1\n- Decisions: none\n") == []
+    assert [(r.text, r.source, r.ref) for r in decisions.parse(note)] == [
+        ("an empty text too", "task", 'FT-I-001 "non-empty"')
+    ]

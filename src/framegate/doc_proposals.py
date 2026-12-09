@@ -24,9 +24,9 @@ from __future__ import annotations
 
 import pathlib
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
-from framegate import defaults
+from framegate import defaults, doc_place
 from framegate.config import Config
 
 FILE = "doc_proposals.md"
@@ -332,16 +332,16 @@ def _read(path: pathlib.Path) -> str:
 
 
 def proposals(cfg: Config, feature: str) -> list[Proposal]:
-    """Every proposal of the task: the spec's first, then the run's; one per key (the first
-    wording, a contradiction over a plain one) and per change (merged), none for a file
-    framegate writes itself."""
-    spec = _bullets(_spec_section(_read(cfg.spec_dir(feature) / "requirements.md")))
+    """The task's proposals, one per key and change; a run's one takes the spec's answer."""
+    text = _spec_section(_read(cfg.spec_dir(feature) / "requirements.md"))
+    spec = [spec_proposal(x) for x in _bullets(text)]
     run = _bullets(_read(cfg.root / run_file(cfg, feature)))
     out: dict[str, Proposal] = {}
-    for p in [spec_proposal(x) for x in spec] + [Proposal(x, "run") for x in run]:
+    for p in spec + [Proposal(x, "run") for x in run]:
         if p.file and is_own(cfg, p.file):
             continue
-        k = key(p.text)
+        said = (s.answer for s in spec if s.answer and doc_place.same(s.text, p.text))
+        p, k = replace(p, answer=p.answer or next(said, "")), key(p.text)
         if k not in out or (p.contradicts and not out[k].contradicts):
             out[k] = p
     for fixed in _bullets(_read(cfg.feature_out(feature) / CORRECTIONS)):

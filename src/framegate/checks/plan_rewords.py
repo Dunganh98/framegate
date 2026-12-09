@@ -1,5 +1,7 @@
 """Step gate: the step's diff must touch the lines its plan step names as `Reword:
-<file>:<lines>` (numbered as at the spec approval); the new wording is not judged."""
+<file>:<lines>` (numbered as at the spec approval); the new wording is not judged. A quoted
+text after a file on that line is found in the file as it was (comment lines joined) and
+its lines count as named too, unless a named range holds them."""
 
 from __future__ import annotations
 
@@ -21,6 +23,9 @@ _MORE = re.compile(
 )
 _OLD = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+", re.M)
 
+_QUOTE = re.compile(r'"([^"]{12,})"|“([^”]{12,})”')
+_MARK = re.compile(r"^\s*(?:#+|//+|/?\*+|--)?\s*")
+
 Range = tuple[str, int, int]
 
 
@@ -39,6 +44,46 @@ def ranges(body: str) -> list[Range]:
                 lo, hi = sorted((int(a), int(b or a)))
                 if (rel, lo, hi) not in found:
                     found.append((rel, lo, hi))
+    return found
+
+
+def phrases(body: str) -> list[tuple[str, str]]:
+    found = []
+    for line in _LINE.findall(body):
+        files = [(m.end(), m.group(1)) for m in _TARGET.finditer(line)]
+        for q in _QUOTE.finditer(line):
+            before = [rel for end, rel in files if end <= q.start()]
+            if before:
+                rel = before[-1].replace("\\", "/").removeprefix("./")
+                found.append((rel, q.group(1) or q.group(2)))
+    return found
+
+
+def located(text: str, phrase: str) -> tuple[int, int] | None:
+    parts, starts, pos = [], [], 0
+    for line in text.splitlines():
+        clean = " ".join(_MARK.sub("", line).split())
+        starts.append(pos)
+        parts.append(clean)
+        pos += len(clean) + 1
+    joined, want = " ".join(parts), " ".join(phrase.split())
+    at = joined.find(want)
+    if at < 0 or joined.find(want, at + 1) >= 0:
+        return None
+    lines = [n for n, start in enumerate(starts, 1) if start <= at + len(want) - 1]
+    return max(n for n in lines if starts[n - 1] <= at), lines[-1]
+
+
+def phrase_ranges(cfg: Config, ref: str, body: str, named: list[Range]) -> list[Range]:
+    found: list[Range] = []
+    for rel, phrase in phrases(body):
+        try:
+            at = located(git(cfg, "show", f"{ref}:{rel}"), phrase)
+        except GitError:
+            continue
+        held = any(r == rel and lo <= at[0] and at[1] <= hi for r, lo, hi in named) if at else True
+        if at and not held and (rel, *at) not in found:
+            found.append((rel, *at))
     return found
 
 
@@ -76,6 +121,8 @@ def check(adapter: LanguageAdapter, feature: str, steps: Sequence[int]) -> Check
     ref = base_ref(cfg, feature)
     if ref is None:
         return CheckResult("PASS", "Not checked: the spec approval marker is missing.")
+    bodies = step_bodies(plan)
+    named = {n: [*r, *phrase_ranges(cfg, ref, bodies.get(n, ""), r)] for n, r in named.items()}
     lines, missed, total = [], 0, 0
     diffs: dict[str, str | None] = {}
     for num, found in sorted(named.items()):

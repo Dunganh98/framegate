@@ -15,7 +15,7 @@ from framegate.adapters.base import Check, CheckResult, TestCase, TestRun, uncov
 from framegate.config import load_config
 from framegate.orchestrator import Orchestrator
 from framegate.retro import run_health
-from framegate.state import log_event, read_events
+from framegate.state import read_events
 
 SRC = "src/demo/__init__.py"
 
@@ -159,10 +159,7 @@ def test_uncovered_lines_only_from_structure_fixes_are_the_implementers(
     o = orch(r, [])
     last = len(path.read_text(encoding="utf-8").splitlines())
     out = f"{SRC} (50.0%): Missing lines {last}"
-    assert not o.structure_lines("demo", out)  # no structure_fixed record
-    sha = git(r.root, "rev-parse", "HEAD").strip()
-    log_event(o.cfg, "demo", "structure_fixed", findings=["x"], commits=[sha])
-    assert o.structure_lines("demo", out)
+    assert o.structure_lines("demo", out)  # by the commit's name, also with no record
     assert not o.structure_lines("demo", f"{SRC} (50.0%): Missing lines 1,{last}")
 
 

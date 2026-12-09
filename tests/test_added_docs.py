@@ -48,7 +48,7 @@ def repo(root: pathlib.Path) -> None:
     git(root, "commit", "-q", "-m", "start")
 
 
-def test_a_new_docstring_and_a_spec_id_fail_and_an_edited_docstring_does_not(
+def test_a_new_docstring_a_reworded_one_and_a_spec_id_fail(
     tmp_path: pathlib.Path,
 ) -> None:
     repo(tmp_path)
@@ -57,9 +57,10 @@ def test_a_new_docstring_and_a_spec_id_fail_and_an_edited_docstring_does_not(
     write(tmp_path, "src/pkg/a.py", NEW)
     write(tmp_path, "tests/test_a.py", '"""AB-R-001."""\n')  # a test file is not checked
     res = added_docs.check(adapter, "f")
-    assert res.status == "FAIL" and res.summary == "3"
+    assert res.status == "FAIL" and res.summary == "4"
     assert added_docs.problems(adapter) == [
         "src/pkg/a.py:12: spec ID AB-E-002",
+        "src/pkg/a.py:2: reworded docstring (f)",
         "src/pkg/a.py:7: new docstring (g)",
         "src/pkg/a.py:8: spec ID AB-R-001",
     ]
@@ -69,6 +70,8 @@ def test_a_docstring_moved_with_its_function_is_not_new(tmp_path: pathlib.Path) 
     repo(tmp_path)
     write(tmp_path, "src/pkg/a.py", "def g() -> int:\n    return 2\n")
     write(tmp_path, "src/pkg/b.py", MOVED)
+    assert added_docs.problems(adapter_for(tmp_path)) == []
+    write(tmp_path, "src/pkg/b.py", "def f() -> int:\n    # old words\n    return 1\n")
     assert added_docs.problems(adapter_for(tmp_path)) == []
 
 

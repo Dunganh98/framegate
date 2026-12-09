@@ -279,16 +279,19 @@ rewrapped one is not new.
   class the task changed, at most ten, run by file. Why: a broken old test shows at the step that
   broke it, not first at the final regression. The files beyond ten wait for the regression.
 - Project rule checks (below).
-- No new docstring and no spec ID in the lines added to source (`checks/added_docs.py`; `[gates]
-  docstring_check`; Python and .NET). An existing docstring may be reworded, moved or deleted. Why:
-  comments are no source and spec IDs belong in the tests' tags.
+- No new or reworded docstring and no spec ID in the lines added to source (`checks/added_docs.py`; `[gates]
+  docstring_check`; Python and .NET). An existing docstring may stay word for word, move or be
+  deleted; a reworded one fails. One the change makes wrong is deleted or becomes a comment of at
+  most two lines. Why: comments are no source and spec IDs belong in the tests' tags; a reworded
+  docstring has broken a doc build.
 - Step notes against the spec (`checks/steps_log.py`). Fails when a note logs no decision and does
   not say "Decisions: none", when a logged assumption only repeats a spec row, or when a bug fix's root-cause or ruled-out line uses a cause number the spec does not
   have or describes another cause's code. Why: the retro and the brief count assumptions; a restated
   requirement is noise, and a wrong cause number makes the bug report unreadable.
 - Reword check (`checks/plan_rewords.py`). A plan step may name lines of a docstring or comment its
   change makes wrong (`Reword: <file>:<lines>`, numbered as at the approval). The gate fails while
-  the step's diff leaves them untouched. The new wording is not judged. Why: stale code text is
+  the step's diff leaves them untouched (a comment reworded, a docstring deleted or made a comment).
+  The new wording is not judged. Why: stale code text is
   nobody's question, so the step that causes it fixes it.
 - Leftover files (`checks/leftovers.py`; `[gates] test_leftovers`). A test run that leaves a new
   untracked file in the tree fails its check; the file is listed and removed. Build and cache
@@ -303,10 +306,20 @@ Why: a rule that can be checked is a check, not guideline text, and the implemen
 project's CI rules before the pull request does.
 
 **Format and lint fixes before checking** (`[gates] format_fix`; `format_split.py`). The gates apply
-the formatter and the linter's safe fixes to the changed files first. A file is formatted whole;
-lines the formatter rewrote outside the task's own lines go into a commit of their own and are
-counted for the summary.
-Why: a formatting slip costs no attempt, and the task's commit shows the task's lines only.
+the formatter and the linter's safe fixes to the changed files first.
+- The formatter formats a file whole. Lines it rewrote outside the task's own lines go into a commit
+  of their own and are counted. Both reviewers are told the count and do not review those lines; they
+  read them only when the task's own changes do not explain a failure. Python: the formatted file must
+  parse to the same code as before; a file where it does not is named to the reviewers as a code
+  change.
+- A lint fix changes code, not layout, so it is kept only on the task's own lines (Python;
+  `scoped_fix.py`). A fix that would rewrite an old line is dropped for the whole file, because half a
+  fix can break the code. The old findings are counted and the final facts list them as a suggested
+  follow-up.
+- .NET keeps only the formatter's changes on the task's lines.
+
+Why: a formatting slip costs no attempt, and the task's commit shows the task's lines only. A lint fix
+on old lines changed code nobody reviewed (a signature the spec called unchanged).
 The limit: a file whose task lines and formatted lines touch stays whole in the task's commit.
 
 **Step gate notes** (`checks/step_notes.py`). A green step gate adds notes for the next runs and the
@@ -375,7 +388,14 @@ requirement.
 **Fix runs and structure fixes.** The implementer fixes valid findings, then applies the structure
 findings without changing behaviour. These runs are checked with the task's tests, the review tests
 and the existing tests of the changed code, not the whole suite; a fix that fails its attempts is
-parked. The structure fixes' gate also measures coverage of the lines they wrote. When every plan
+parked. The structure fixes' gate also measures coverage of the lines they wrote
+(`checks/structure_cover.py`): with the task's tests plus the existing tests of the changed code,
+because a structure fix moves behaviour that old tests already prove; tests red before the task are
+left out. The final gate measures the task's lines with the task's tests. Where only structure-fix
+lines are uncovered, it takes the fix gate's result if the code is still that commit, and else (a
+later commit, or a run without the record, as on CI) measures them again with the same existing
+tests. A structure fix the implementer undid is listed in the final facts with the check that failed
+and goes on the deferred list. When every plan
 step is parked there is nothing to review: review, final checks and summary run are skipped and the
 final gate comes at once.
 Why: the final checks run the whole suite right after; running it per fix run only repeats it.
