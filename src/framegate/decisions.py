@@ -1,15 +1,14 @@
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
+from framegate import knowledge
 from framegate.config import Config
 from framegate.report import Assumption
 
-FILE = "decisions.jsonl"
 KINDS = (
     "assumption",
     "deviation",
@@ -46,12 +45,23 @@ class Decision:
     judged: str = ""
 
 
+def _row(r: knowledge.Record) -> Decision:
+    d = r.data
+    ids = knowledge.named([r], knowledge.REQ)
+    return Decision(r.id, r.aspect, r.text, r.source, d["ref"], ids, r.by, d["where"], d["judged"])
+
+
+def _record(d: Decision) -> knowledge.Record:
+    subjects = [knowledge.subject(knowledge.REQ, i) for i in d.spec_ids]
+    data = {"ref": d.ref, "where": d.where, "judged": d.judged}
+    return knowledge.Record(
+        knowledge.DECISION, subjects, d.kind, d.text, d.source, d.id, d.by, data
+    )
+
+
 def read(cfg: Config, feature: str) -> list[Decision]:
-    path = cfg.feature_out(feature) / FILE
-    if not path.is_file():
-        return []
-    lines = path.read_text(encoding="utf-8").splitlines()
-    return [Decision(**json.loads(line)) for line in lines if line.strip()]
+    rows = knowledge.of(knowledge.read(cfg, feature), (knowledge.DECISION,))
+    return [_row(r) for r in rows]
 
 
 def add(
@@ -82,10 +92,7 @@ def _next(rows: list[Decision]) -> str:
 
 
 def _write(cfg: Config, feature: str, rows: list[Decision]) -> None:
-    path = cfg.feature_out(feature) / FILE
-    path.parent.mkdir(parents=True, exist_ok=True)
-    text = "".join(json.dumps(asdict(r)) + "\n" for r in rows)
-    path.write_text(text, encoding="utf-8", newline="\n")
+    knowledge.replace(cfg, feature, (knowledge.DECISION,), [_record(r) for r in rows])
 
 
 def sections(note: str) -> dict[str, list[str]]:

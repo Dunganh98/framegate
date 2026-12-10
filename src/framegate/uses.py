@@ -13,6 +13,7 @@ from __future__ import annotations
 import pathlib
 import re
 from dataclasses import dataclass, field
+from typing import Any
 
 from framegate.adapters.base import LanguageAdapter
 from framegate.checks.structure import SKIP_DIRS
@@ -98,7 +99,9 @@ def test_files(cfg: Config, adapter: LanguageAdapter, symbols: list[str]) -> dic
     return found
 
 
-def run(cfg: Config, adapter: LanguageAdapter, symbol: str, only: str = "") -> int:
-    for line in find(cfg, adapter, symbol, only).lines():
+def run(cfg: Config, args: Any) -> int:
+    from framegate.adapters import get_adapter
+
+    for line in find(cfg, get_adapter(cfg), args.symbol, args.file).lines():
         print(line)
     return 0

@@ -91,6 +91,7 @@ commands:
                           branch once the tree is settled, prints what to commit and what
                           is left; --set: a corrected row; --red: a red test the user
                           agreed to list; can run again
+  know <subject> [--feature F]  what is known about a symbol, file, spec ID or library
   uses <symbol> [--file <path>]  every place in the source (not the tests) that reads
                           the function or variable, as file:line: line (for the spec:
                           check each use site when a requirement changes an input)
@@ -241,6 +242,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("decide", help="a task's decisions; your answer as a decision's source")
     p.add_argument("feature")
     p.add_argument("answer", nargs=argparse.REMAINDER, metavar="D<n> ANSWER")
+    p = sub.add_parser("know", help="what is known about a symbol, file, spec ID or library")
+    p.add_argument("subject")
+    p.add_argument("--feature", default="", help="also this task's records on it")
     p = sub.add_parser("uses", help="where the source reads a function or a variable")
     p.add_argument("symbol")
     p.add_argument("--file", default="", help="only under this source file or folder")
@@ -468,18 +472,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             from framegate import stats
 
             return stats.run(cfg, args.feature, as_json=args.json, risk=args.risk)
-        if args.command in ("defect", "deferred", "decide"):
-            name = {"defect": "defects", "decide": "decisions"}.get(args.command, "deferred")
+        if args.command in ("defect", "deferred", "decide", "know", "uses"):
+            name = {"defect": "defects", "decide": "decisions"}.get(args.command, args.command)
             return int(importlib.import_module(f"framegate.{name}").run(cfg, args))
         if args.command == "auto":
             from framegate import auto_final
 
             return auto_final.run(cfg, args.mode)
-        if args.command == "uses":
-            from framegate import uses
-            from framegate.adapters import get_adapter
-
-            return uses.run(cfg, get_adapter(cfg), args.symbol, args.file)
         if args.command == "spec-check":
             from framegate.adapters import get_adapter
             from framegate.checks import frame_diff, spec_lint

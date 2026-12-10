@@ -224,7 +224,7 @@ file-size src/framegate/adapters/mutmut_runner.py 421
 file-size src/framegate/adapters/python.py 1506
 file-size src/framegate/chat.py 699
 file-size src/framegate/checks/spec_lint.py 533
-file-size src/framegate/cli.py 611
+file-size src/framegate/cli.py 610
 file-size src/framegate/config.py 1182
 file-size src/framegate/description.py 506
 file-size src/framegate/doc_proposals.py 490

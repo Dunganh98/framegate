@@ -1,17 +1,15 @@
 from __future__ import annotations
 
-import json
 import re
 from typing import Any
 
-from framegate import task_base
+from framegate import knowledge, task_base
 from framegate.adapters.base import LanguageAdapter, changed_lines
 from framegate.checks.frame_diff import approved_tag, changed_src_files
 from framegate.checks.steps_log import spec_rows
 from framegate.specs import feature_ids, plan_steps
 from framegate.state import GitError, git, tag_exists
 
-FILE = "graph.json"
 REQUIREMENT, TEST, STEP, CODE = "requirement", "test", "step", "code"
 PROVES, COVERS, NAMES, USES = "proves", "covers", "names", "uses"
 MAX_TEXT = 200
@@ -111,20 +109,73 @@ def build(adapter: LanguageAdapter, feature: str) -> Graph:
     return {"nodes": nodes + code["nodes"], "edges": edges + code["edges"]}
 
 
+PREFIX = {
+    REQUIREMENT: knowledge.REQ,
+    TEST: knowledge.TEST,
+    STEP: knowledge.STEP,
+    CODE: knowledge.CODE,
+}
+KINDS = (knowledge.SPEC, knowledge.REPO)
+
+
+def _subject(node: dict[str, str]) -> str:
+    return knowledge.subject(PREFIX[node["kind"]], node["id"].removeprefix("step "))
+
+
+def records(graph: Graph) -> list[knowledge.Record]:
+    subjects = {n["id"]: _subject(n) for n in graph["nodes"]}
+    out = []
+    for n in graph["nodes"]:
+        stated = n["kind"] in (REQUIREMENT, STEP)
+        out.append(
+            knowledge.Record(
+                knowledge.SPEC if stated else knowledge.REPO,
+                [subjects[n["id"]]],
+                knowledge.IS,
+                n.get("text", ""),
+                "task" if stated else "code",
+                data={"new": n["new"]} if "new" in n else {},
+            )
+        )
+    for e in graph["edges"]:
+        stated = e["kind"] == COVERS
+        kind, source = (knowledge.SPEC, "task") if stated else (knowledge.REPO, "code")
+        out.append(
+            knowledge.Record(
+                kind, [subjects[e["from"]], subjects[e["to"]]], e["kind"], source=source
+            )
+        )
+    return out
+
+
+def _node(row: knowledge.Record) -> dict[str, str]:
+    prefix, name = knowledge.split(row.subjects[0])
+    kind = next(k for k, p in PREFIX.items() if p == prefix)
+    node = {"id": f"step {name}" if kind == STEP else name, "kind": kind}
+    if kind in (REQUIREMENT, STEP):
+        node["text"] = row.text
+    return {**node, **row.data}
+
+
+def from_records(rows: list[knowledge.Record]) -> Graph:
+    graph: Graph = {"nodes": [], "edges": []}
+    for row in knowledge.of(rows, KINDS):
+        ends = [_node(knowledge.Record(row.kind, [s]))["id"] for s in row.subjects]
+        if row.aspect == knowledge.IS:
+            graph["nodes"].append(_node(row))
+        else:
+            graph["edges"].append(_edge(ends[0], ends[1], row.aspect))
+    return graph
+
+
 def write(adapter: LanguageAdapter, feature: str) -> Graph:
     graph = build(adapter, feature)
-    path = adapter.cfg.feature_out(feature) / FILE
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(graph, indent=1) + "\n", encoding="utf-8")
+    knowledge.replace(adapter.cfg, feature, KINDS, records(graph))
     return graph
 
 
 def read(cfg: Any, feature: str) -> Graph:
-    path = cfg.feature_out(feature) / FILE
-    try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {"nodes": [], "edges": []}
+    return from_records(knowledge.read(cfg, feature))
 
 
 def _ids(graph: Graph, kind: str) -> list[str]:
