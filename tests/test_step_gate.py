@@ -9,7 +9,7 @@ import pytest
 from conftest import git, init_git
 from framegate import gates, state
 from framegate.adapters.base import Check, CheckResult
-from framegate.checks import plan_rewords, step_notes
+from framegate.checks import passed_code, plan_rewords, step_notes
 from framegate.gates import gate_report
 from test_checks import adapter_for, write
 
@@ -154,16 +154,17 @@ def test_slow_checks_run_last_and_not_after_a_failed_quick_check(
     a = adapter_for(tmp_path, {"gates": GATES, "protected": {"paths": []}})
     ran: list[str] = []
 
-    def check(name: str, status: str, slow: bool = False) -> Check:
+    def check(name: str, status: str, slow: bool = False, last: bool = False) -> Check:
         def run() -> CheckResult:
             ran.append(name)
             return CheckResult(status, "")
 
-        return Check(name, run, slow=slow)
+        return Check(name, run, slow=slow, last=last)
 
-    def found(lint: str, suite: str = "PASS") -> None:
+    def found(lint: str, suite: str = "PASS", whole: bool = False) -> None:
         ran.clear()
         listed = [
+            *([check("whole", "PASS", last=True)] if whole else []),
             check("suite", suite, slow=True),
             check("lint", lint),
             check("cover", "PASS", True),
@@ -177,3 +178,49 @@ def test_slow_checks_run_last_and_not_after_a_failed_quick_check(
     found("PASS", suite="FAIL")  # a failed slow check stops no other
     rep = gate_report(a, "f", "step")
     assert ran == ["lint", "suite", "cover"] and rep.failed == ["suite"] and not rep.skipped
+    # the whole suite: after every other check, and only when none of them failed
+    found("PASS", whole=True)
+    rep = gate_report(a, "f", "final")
+    assert ran == ["lint", "suite", "cover", "whole"] and rep.ok
+    found("PASS", suite="FAIL", whole=True)
+    rep = gate_report(a, "f", "final")
+    assert ran == ["lint", "suite", "cover"] and rep.skipped == ["whole"]
+    assert "SKIPPED: not run, suite failed first (a slow check runs once" in rep.report
+
+
+def test_a_slow_check_is_not_run_again_on_code_it_passed_on(tmp_path: pathlib.Path) -> None:
+    repo(tmp_path)
+    a = adapter_for(tmp_path, {"gates": GATES, "protected": {"paths": []}})
+    ran: list[str] = []
+
+    def run(status: str = "PASS") -> CheckResult:
+        ran.append(status)
+        return CheckResult(status, "")
+
+    def once(status: str = "PASS") -> CheckResult:
+        return passed_code.reuse(a, "f", "old tests", "HEAD", lambda: run(status), ["t.py"])
+
+    write(tmp_path, "src/pkg/a.py", A.replace("return a + b", "return b + a"))
+    assert once("FAIL").status == "FAIL" and once().status == "PASS" and ran == ["FAIL", "PASS"]
+    assert not passed_code.same_code_since(a, "HEAD")
+    reworded = A.replace("return a + b", "return b + a").replace("Old text.", "New text.")
+    write(tmp_path, "src/pkg/a.py", reworded.replace("# plain", "# said otherwise"))
+    again = once()
+    assert again.status == "PASS" and again.summary == passed_code.REUSED and len(ran) == 2
+    write(
+        tmp_path, "tests/test_f.py", TESTS + "\n\ndef test_more() -> None:\n    assert add(1, 1)\n"
+    )
+    assert once().summary == "" and len(ran) == 3
+    write(tmp_path, "src/pkg/a.py", reworded.replace("a > 100", "a > 10"))
+    assert once().summary == "" and len(ran) == 4
+
+    # a fix of comments and docstrings only: its own coverage has no line to measure
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "step")
+    cover = passed_code.no_code(a, "HEAD", Check("cover", run, slow=True))
+    write(tmp_path, "src/pkg/b.py", B.replace("old words", "new words"))
+    write(tmp_path, "src/pkg/a.py", reworded.replace("a > 100", "a > 10").replace("Adds.", "Sums."))
+    assert passed_code.same_code_since(a, "HEAD")
+    assert cover.slow and cover.run().status == "SKIPPED" and len(ran) == 4
+    write(tmp_path, "src/pkg/b.py", "X = 2\n")
+    assert cover.run().status == "PASS" and len(ran) == 5

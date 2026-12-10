@@ -14,6 +14,18 @@ def _shape(text: str) -> str:
     return ast.dump(tree)
 
 
+def code_stamp(text: str) -> str:
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return text
+    owners = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+    for node in ast.walk(tree):
+        if isinstance(node, owners) and ast.get_docstring(node, clean=False) is not None:
+            node.body = node.body[1:] or [ast.Pass()]
+    return ast.dump(tree)
+
+
 def same_python(one: str, other: str) -> bool:
     try:
         want = _shape(other)

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 
+from framegate.checks import spec_text
 from framegate.checks.spec_lint import (
     _NONE_ROW,
     _QUOTED,
@@ -133,4 +134,5 @@ def problems(cfg: Config, feature: str) -> list[str]:
         *untested_id_problems(cfg, feature),
         *named_test_line_problems(cfg, feature),
         *refusal_source_problems(cfg, feature),
+        *spec_text.doc_line_problems(cfg, feature),
     ]

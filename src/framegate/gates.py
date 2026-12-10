@@ -70,6 +70,7 @@ from framegate.checks import (
     frame_diff,
     leftovers,
     mutation,
+    passed_code,
     plan_rewords,
     removed_guards,
     steps_log,
@@ -342,7 +343,7 @@ def regression_recording(adapter: LanguageAdapter, feature: str) -> Check:
         status = "PASS" if res.status == "passed" else "FAIL"
         return newly_red.noted(CheckResult(status, res.output), old)
 
-    return Check(adapter.regression_check().name, run)
+    return Check(adapter.regression_check().name, run, last=True)
 
 
 def _skipped(reason: str) -> Callable[[], CheckResult]:
@@ -607,6 +608,7 @@ def without_added(
     return dataclasses.replace(run, status=status, cases=cases)
 
 
+@passed_code.once
 def existing_tests(
     adapter: LanguageAdapter,
     feature: str,
@@ -703,10 +705,6 @@ def lint_checks(adapter: LanguageAdapter, feature: str) -> list[Check]:
     return [Check(k.name, functools.partial(scoped, k), k.needs_green) for k in found]
 
 
-def _slow(check: Check) -> Check:
-    return dataclasses.replace(check, slow=True)
-
-
 def checks(
     adapter: LanguageAdapter,
     feature: str,
@@ -717,7 +715,7 @@ def checks(
     steps: Sequence[int] = (),
 ) -> list[Check]:
     found = _checks(adapter, feature, scope, skip_mutation, exp, cover_base, steps)
-    return [*(k for k in found if not k.slow), *(k for k in found if k.slow)]
+    return sorted(found, key=passed_code.tier)
 
 
 def _checks(
@@ -811,7 +809,7 @@ def _checks(
                 )
         if scope == "fix" and cover_base:
             # the lines they wrote
-            c += map(_slow, structure_cover.fix(adapter, feature, cover_base))
+            c += structure_cover.fix(adapter, feature, cover_base)
     else:
         cov, mut = final_scopes(adapter, feature)
         waiting = exp or ExpectedRed()
@@ -837,6 +835,7 @@ def _checks(
                     Check(
                         "regression: whole suite, no coverage",
                         lambda: regression_expecting(adapter, ExpectedRed(), known, feature),
+                        last=True,
                     )
                 )
             elif cov is not None and feature:
@@ -844,7 +843,7 @@ def _checks(
             elif cov is not None:
                 c.append(adapter.regression_check())
             # diff coverage counts the task's own lines, not the ones the formatter rewrote
-            c += map(_slow, structure_cover.final(adapter, feature, tag, cov, cover_tests))
+            c += structure_cover.final(adapter, feature, tag, cov, cover_tests)
         if feature:
             c.append(Check(removed_guards.NAME, lambda: removed_guards.check(adapter, feature)))
         c.append(Check("traceability", lambda: traceability.check(adapter, feature)))
@@ -1009,10 +1008,11 @@ def gate_report(
         t0 = time.monotonic()
         blockers = red_blockers(failed) if check.needs_green else []
         try:
-            if check.slow and quick_failed:
+            first = failed if check.last else quick_failed if check.slow else []
+            if first:
                 res = CheckResult(
                     "SKIPPED",
-                    f"SKIPPED: not run, {', '.join(quick_failed)} failed first (a slow check "
+                    f"SKIPPED: not run, {', '.join(first)} failed first (a slow check "
                     "runs once the others pass)",
                 )
             elif blockers:

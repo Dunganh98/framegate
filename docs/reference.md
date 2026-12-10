@@ -140,9 +140,19 @@ the templates' columns, so a spec written without them is not checked.
 - A source design.md names is checked (`checks/spec_sources.py`). A new public name of "Public
   interfaces" with the source `asked` or `task` must be in a note of what the user said
   (`framegate note`) or among the brief's questions; with `docs: <file>`, in that file; with
-  `code: ...`, named in the spec brief. An outcome for an input outside the valid domain ("Input
-  domain") names its source, points to "Error handling", or says `cannot occur: <why>`. Why: two
-  failed runs built a name or a behaviour the spec called "asked" and nobody had asked.
+  `code: ...`, named in the spec brief under its questions or decisions (the plan line does not
+  count). A cell that names two sources is fine where one of them holds the name. An outcome for
+  an input outside the valid domain ("Input domain") names its source, points to "Error handling",
+  or says `cannot occur: <why>`. The why names code that is in the source (a file, a caller, a
+  guard); `asked` needs the parameter in a note or a question of the brief. Why: failed runs built
+  a name or a behaviour the spec called "asked" and nobody had asked; one took a new signature
+  from the plan line of the brief, where no decision is shown.
+- A line of a fenced code block is no heading and no table row (`spec_text.unfenced`). Why: a
+  `# changed` comment in a code block hid the table after it from every check that reads tables
+  by section.
+- A line under "Proposed doc updates" about a doc of the owner has the form `today: ... ->
+  proposed: ...` (or `-> code now: ...`) (`spec_text.doc_line_problems`). Why: a line that said
+  the task proposes nothing became a final-gate question with nothing to decide.
 - A row with an ID whose own text says the case is untested or undefined is refused. Why: every ID
   gets a test; a case left open has no ID.
 - "Test data and fixtures" names one existing test per line, each with its file. Why: the
@@ -306,6 +316,15 @@ rewrapped one is not new.
   code and a fix run's coverage run after the other checks and are skipped when one of those
   failed. The step's own tests are not slow. Why: a lint or frame finding sends the step back
   anyway, and the minutes of a suite run on code that will change are lost.
+- The whole suite once, at the end (`Check.last`). The final gate's regression run comes after
+  every other check, the slow ones too, and is skipped when one of them failed; mutation follows
+  it. Why: a final gate that failed on an unreached assertion had already run the suite (9.5 min),
+  and ran it again after the repair.
+- A slow check runs once per code (`checks/passed_code.py`). The existing tests of the changed
+  code are not run again on code they passed on: the changed files count as code, so a reworded
+  comment or docstring changes nothing (Python; another language by its text). A fix run's
+  coverage is skipped when the fix changed no code. A failed check runs again after the fix. Why:
+  a fix that reworded one comment ran both again (11 min).
 - Leftover files (`checks/leftovers.py`; `[gates] test_leftovers`). A test run that leaves a new
   untracked file in the tree fails its check; the file is listed and removed. Build and cache
   folders, ignored paths and the out folder do not count.

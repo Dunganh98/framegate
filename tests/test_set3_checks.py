@@ -4,7 +4,7 @@ import pathlib
 
 from conftest import DemoRepo, git, init_git
 from framegate import doc_proposals, state
-from framegate.checks import plan_rewords, spec_lint, spec_rows
+from framegate.checks import plan_rewords, spec_lint, spec_rows, spec_text
 from framegate.config import load_config
 from framegate.orchestrator import package_text
 from framegate.replay import run
@@ -132,3 +132,27 @@ def test_a_quoted_text_of_a_reword_line_names_its_lines(tmp_path: pathlib.Path) 
         tmp_path, "src/pkg/w.py", WORKFLOW.replace("every analytic", "all").replace("of the", "of")
     )
     assert plan_rewords.check(a, "f", [1]).status == "PASS"
+
+
+def test_a_doc_line_that_proposes_no_text_is_refused_at_the_spec_check(
+    demo_repo: DemoRepo,
+) -> None:
+    r = demo_repo
+    cfg = load_config(r.root)
+    spec = r.root / "specs/demo/requirements.md"
+    old = spec.read_text(encoding="utf-8")
+    lines = (
+        "- docs/tasks.md and docs/guide/: the owner's files; this task proposes nothing.\n"
+        "- docs/design.md, Calc: today: 'any number' -> proposed: 'ints only' (built)\n"
+        "- docs/guide.md, Input: today: 'floats' -> code now: refused [answered: later]\n"
+        "- README.md: add() takes two ints\n"
+    )
+    spec.write_text(f"{old}\n## Proposed doc updates\n{lines}\n## Non-goals\n- none\n", "utf-8")
+    found = spec_text.doc_line_problems(cfg, "demo")
+    assert len(found) == 1 and set(found) <= set(spec_lint.problems(cfg, "demo")), found
+    assert found[0].startswith(
+        "requirements.md, Proposed doc updates: \"docs/tasks.md and docs/guide/: the owner's files"
+    )
+    assert (
+        "proposes no text" in found[0] and 'gets no line ("None." when no doc changes)' in found[0]
+    )
