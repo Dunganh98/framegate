@@ -1,7 +1,6 @@
 """Mechanical checks of a spec before it is approved (`framegate spec-check`, `approve-spec`).
 
-Both read columns of the spec templates' tables; a spec whose tables lack the column (written
-from an older template) is not checked.
+They read the spec templates' tables; a spec whose table lacks the column is not checked.
 
 - "Spec ID" column (design.md: Error handling, Command-line surface): every filled row names
   a spec ID that requirements.md defines. Seen live (a C# feature): a rule that was only a
@@ -33,6 +32,7 @@ import re
 from dataclasses import dataclass, field
 
 from framegate.adapters.base import LanguageAdapter
+from framegate.checks.spec_text import unfenced
 from framegate.config import Config
 from framegate.state import GitError, git
 
@@ -89,7 +89,7 @@ def tables(text: str) -> list[Table]:
     """Every markdown table of a spec file, with the `## heading` it stands under."""
     out: list[Table] = []
     section = ""
-    lines = _COMMENT.sub("", text).splitlines()
+    lines = unfenced(text)
     i = 0
     while i < len(lines):
         line = lines[i]

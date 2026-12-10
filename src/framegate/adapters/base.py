@@ -153,9 +153,9 @@ class Check:
     #: only meaningful on a green build and green tests (mutation testing): the gate runner
     #: skips it, with the reason, when one of those checks failed before it
     needs_green: bool = False
-    #: runs for minutes (the existing tests of the changed code, the step suite, coverage,
-    #: mutation): the gate runs it after the other checks and skips it when one of those failed
+    #: slow: after the quick checks, not when one failed; last: after all, not when any failed
     slow: bool = False
+    last: bool = False
 
 
 TIMEOUT_CODE = 124
@@ -867,7 +867,7 @@ class LanguageAdapter(abc.ABC):
                 return incomplete_result(res.incomplete, res.output)
             return CheckResult("PASS" if res.status == "passed" else "FAIL", res.output)
 
-        return Check("regression: whole suite, no coverage", run)
+        return Check("regression: whole suite, no coverage", run, last=True)
 
     @abc.abstractmethod
     def coverage_checks(

@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from framegate.adapters.base import Check, CheckResult, LanguageAdapter, TestScope, uncovered_lines
+from framegate.checks import passed_code
 from framegate.config import Config
 from framegate.state import GitError, git, read_events
 
@@ -61,7 +62,10 @@ def fix(adapter: LanguageAdapter, feature: str, cover_base: str) -> list[Check]:
     from framegate import gates
 
     cov = scope(adapter, feature, gates.final_scopes(adapter, feature)[0])
-    return adapter.coverage_checks(cover_base, cov)
+    found = adapter.coverage_checks(cover_base, cov)
+    return [
+        dataclasses.replace(passed_code.no_code(adapter, cover_base, k), slow=True) for k in found
+    ]
 
 
 def green_here(cfg: Config, feature: str) -> bool:
@@ -84,6 +88,7 @@ def final(
 
     base_ref = task_base.task_base(adapter, tag) or tag
     found = adapter.coverage_checks(base_ref, cov, cover_tests)
+    found = [dataclasses.replace(k, slow=True) for k in found]
     if cov is None or not feature:
         return found
 
@@ -103,7 +108,7 @@ def final(
         return dataclasses.replace(last, output=f"{AGAIN}\n{last.output}")
 
     return [
-        Check(k.name, functools.partial(run, k), k.needs_green)
+        Check(k.name, functools.partial(run, k), k.needs_green, slow=True)
         if k.name.startswith("diff coverage")
         else k
         for k in found
