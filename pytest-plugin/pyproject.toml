@@ -1,6 +1,6 @@
 [project]
 name = "framegate-pytest"
-version = "0.14.5"
+version = "0.14.6"
 description = "framegate's pytest plugin: the `req` marker and `--req`. All a project's environment needs of framegate."
 requires-python = ">=3.8"
 license = { text = "MIT" }
