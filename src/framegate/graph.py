@@ -92,21 +92,30 @@ def _code(adapter: LanguageAdapter, feature: str, tests: list[str]) -> Graph:
     return {"nodes": nodes, "edges": edges}
 
 
-def build(adapter: LanguageAdapter, feature: str) -> Graph:
-    cfg = adapter.cfg
+def _stated(cfg: Any, feature: str) -> tuple[Graph, Graph]:
     spec = cfg.spec_dir(feature) / "requirements.md"
     rows = spec_rows(cfg, spec.read_text(encoding="utf-8")) if spec.is_file() else {}
     ids = sorted(feature_ids(cfg, feature))
+    reqs = [{"id": i, "kind": REQUIREMENT, "text": rows.get(i, "")[:MAX_TEXT]} for i in ids]
+    steps: Graph = {"nodes": [], "edges": []}
+    for step in plan_steps(cfg, feature):
+        steps["nodes"].append({"id": f"step {step.num}", "kind": STEP, "text": step.title})
+        steps["edges"] += [_edge(f"step {step.num}", i, COVERS) for i in step.reqs if i in ids]
+    return {"nodes": reqs, "edges": []}, steps
+
+
+def build(adapter: LanguageAdapter, feature: str) -> Graph:
+    reqs, steps = _stated(adapter.cfg, feature)
+    ids = [n["id"] for n in reqs["nodes"]]
     tagged = adapter.collect_req_tags()
     tests = sorted({t for i in ids for t in tagged.get(i, [])})
-    nodes = [{"id": i, "kind": REQUIREMENT, "text": rows.get(i, "")[:MAX_TEXT]} for i in ids]
-    nodes += [{"id": t, "kind": TEST} for t in tests]
+    nodes = reqs["nodes"] + [{"id": t, "kind": TEST} for t in tests]
     edges = [_edge(t, i, PROVES) for i in ids for t in tagged.get(i, [])]
-    for step in plan_steps(cfg, feature):
-        nodes.append({"id": f"step {step.num}", "kind": STEP, "text": step.title})
-        edges += [_edge(f"step {step.num}", i, COVERS) for i in step.reqs if i in ids]
     code = _code(adapter, feature, tests)
-    return {"nodes": nodes + code["nodes"], "edges": edges + code["edges"]}
+    return {
+        "nodes": nodes + steps["nodes"] + code["nodes"],
+        "edges": edges + steps["edges"] + code["edges"],
+    }
 
 
 PREFIX = {
@@ -146,6 +155,11 @@ def records(graph: Graph) -> list[knowledge.Record]:
             )
         )
     return out
+
+
+def stated(cfg: Any, feature: str) -> list[knowledge.Record]:
+    reqs, steps = _stated(cfg, feature)
+    return records({"nodes": reqs["nodes"] + steps["nodes"], "edges": steps["edges"]})
 
 
 def _node(row: knowledge.Record) -> dict[str, str]:

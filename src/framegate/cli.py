@@ -239,7 +239,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--later", default="", help="add: split this over-limit file later")
     p.add_argument("--feature", default="", help="with --later: the task that deferred it")
     p = sub.add_parser("know", help="what is known about a symbol, file, spec ID or library")
-    p.add_argument("subject")
+    p.add_argument("subject", nargs="?", default="", help="none: what the task has recorded")
     p.add_argument("--feature", default="", help="also this task's records on it")
     p = sub.add_parser("uses", help="where the source reads a function or a variable")
     p.add_argument("symbol")

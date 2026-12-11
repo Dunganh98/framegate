@@ -23,6 +23,7 @@ import pathlib
 import shutil
 from collections.abc import Mapping
 
+from framegate import know
 from framegate.adapters.base import LanguageAdapter
 from framegate.hooks import AGENT_ENV
 
@@ -38,13 +39,14 @@ def mcp_args(env: Mapping[str, str] | None = None) -> list[str]:
 
 
 def build(
-    adapter: LanguageAdapter, role: str, base: Mapping[str, str] | None = None
+    adapter: LanguageAdapter, role: str, base: Mapping[str, str] | None = None, feature: str = ""
 ) -> dict[str, str]:
     """The whole environment for one agent run of `role`."""
     env = dict(os.environ if base is None else base)
     env.update(adapter.agent_env())
     env[AGENT_ENV] = role
     env[NO_MEMORY_ENV] = "1"
+    env[know.ENV] = feature
     return env
 
 

@@ -258,6 +258,20 @@ def test_the_task_gets_the_brief_of_its_phase(demo_repo: DemoRepo) -> None:
     assert "Bash(python -m black *)" not in orch.allowed_tools("REVIEW")
 
 
+def test_every_run_may_look_up_and_its_task_names_the_lookup_first(demo_repo: DemoRepo) -> None:
+    r = demo_repo
+    r.add_toml("[phases.DOCS]\ntools = ['Read']\n")
+    cfg = load_config(r.root)
+    orch = Orchestrator(cfg, get_adapter(cfg), echo=lambda s: None)
+    rules = ["Bash(framegate know)", "PowerShell(framegate know)"]
+    rules += ["Bash(framegate know *)", "PowerShell(framegate know *)"]
+    assert orch.allowed_tools("DOCS") == ["Read", *rules]
+    for phase in ("TESTS", "TEST_REVIEW", "IMPLEMENT", "REVIEW", "RETRO", "NO_SUCH_PHASE"):
+        assert orch.allowed_tools(phase)[-4:] == rules
+    task = orch.task_text("REVIEW", "demo")
+    assert task.index("framegate know") < task.index("Look around with")
+
+
 def test_doctor_names_a_command_the_rules_deny_and_renamed_names(demo_repo: DemoRepo) -> None:
     r = demo_repo
     lines: list[str] = []

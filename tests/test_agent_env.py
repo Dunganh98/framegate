@@ -81,7 +81,9 @@ def test_python_adapter_uses_the_projects_venv_and_other_adapters_nothing(
         "X": "1",
         "FRAMEGATE_AGENT": "implement",
         "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
+        "FRAMEGATE_FEATURE": "",
     }
+    assert agent_env.build(dotnet, "tests", base={}, feature="f")["FRAMEGATE_FEATURE"] == "f"
 
 
 def test_the_environment_reaches_the_agent(

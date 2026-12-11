@@ -48,6 +48,7 @@ from framegate import (
     followup,
     format_split,
     gate_items,
+    know,
     newly_red,
     notify,
     ported,
@@ -405,9 +406,8 @@ def provisional_item(prog: dict[str, Any]) -> str:
     )
 
 
-#: first lines of every task: most denied calls in live runs were chained `ls; cat; git log`
-#: calls just to look around
 LOOK_AROUND = (
+    f"{know.FIRST} "
     "Look around with the Read, Glob and Grep tools (never `ls`, `cat`, `head`, `grep` or "
     "`git show` in a shell). The shell is only for the commands your task and the conventions "
     "name, one plain command per call. Write files with the Write / Edit tools, never with shell "
@@ -989,9 +989,8 @@ class Orchestrator:
         return self._claude
 
     def allowed_tools(self, phase: str) -> list[str]:
-        if phase in self.cfg.phase_tools:
-            return list(self.cfg.phase_tools[phase])
-        return self.adapter.allowed_tools(phase)
+        own = self.cfg.phase_tools.get(phase)
+        return know.tools(self.adapter.allowed_tools(phase) if own is None else own)
 
     def run_agent(
         self,
@@ -1223,7 +1222,7 @@ class Orchestrator:
             # own process group + kill-on-close job: Ctrl+C / SIGTERM / a killed framegate
             # take the whole agent tree (claude, node, shells, dotnet) down with it
             # FRAMEGATE_AGENT, the project's tools first on PATH, no chat memory (agent_env.py)
-            env = agent_env.build(self.adapter, role_name)
+            env = agent_env.build(self.adapter, role_name, feature=feature)
             _, stdout, stderr = procs.run(args, input=prompt, cwd=self.cfg.root, job=True, env=env)
         except OSError as e:
             stdout, stderr = "", f"could not start claude: {e}"

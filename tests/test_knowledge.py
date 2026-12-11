@@ -4,7 +4,8 @@ import pathlib
 
 import pytest
 
-from framegate import cli, decisions, graph, know, knowledge, repo_index
+from conftest import git, init_git
+from framegate import cli, decisions, graph, know, knowledge, project_knowledge, repo_index
 from framegate.adapters import get_adapter
 from framegate.config import parse_config
 
@@ -139,3 +140,52 @@ def test_a_project_in_another_language_is_not_indexed(tmp_path: pathlib.Path) ->
     (tmp_path / "src/a.cs").write_text("class A {}\n", encoding="utf-8")
     cfg = parse_config(tmp_path, {"project": {"language": "dotnet"}, "paths": {"src": "src"}})
     assert know.lines(cfg, "A") == [know.NOT_INDEXED]
+
+
+REQS = "# F\n\n| ID | Requirement |\n|---|---|\n| FT-R-001 | scale clips at LIMIT |\n"
+PLAN = "# Plan\n\n## Step 1: clip\nCovers: FT-R-001\n"
+
+
+def test_know_lists_the_task_and_the_project_before_any_record_is_written(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    project(tmp_path)
+    init_git(tmp_path)
+    for name, text in (("requirements.md", REQS), ("plan.md", PLAN)):
+        (tmp_path / "specs/f").mkdir(parents=True, exist_ok=True)
+        (tmp_path / "specs/f" / name).write_text(text, encoding="utf-8")
+    cfg = parse_config(tmp_path, {"paths": {"src": "src"}})
+    assert know.lines(cfg, "") == [know.NO_RECORDS]
+    decisions.add(cfg, "f", "default", "LIMIT stays 3", spec_ids=["FT-R-001"])
+    fact = knowledge.Record(knowledge.REPO, [], "Tools", "ruff runs with --fix", "task")
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "start")
+    project_knowledge.add(cfg, [fact])
+
+    assert know.lines(cfg, "", "f") == [
+        "Requirements and steps of f (2):",
+        "- spec statement [req:FT-R-001]: scale clips at LIMIT (task)",
+        "- spec statement [step:1]: clip (task)",
+        "Answers and decisions of f (1):",
+        "- D1 decision [req:FT-R-001] default: LIMIT stays 3 (no source)",
+        "Project knowledge (1):",
+        "- P1 [Tools] ruff runs with --fix",
+    ]
+    assert know.lines(cfg, "FT-R-001", "f")[:4] == [
+        "Records of f (3):",
+        "- spec statement [req:FT-R-001]: scale clips at LIMIT (task)",
+        "- spec statement [step:1, req:FT-R-001] covers (task)",
+        "- D1 decision [req:FT-R-001] default: LIMIT stays 3 (no source)",
+    ]
+    assert know.lines(cfg, "ruff") == [
+        "Project knowledge (1):",
+        "- P1 [Tools] ruff runs with --fix",
+    ]
+    assert know.lines(cfg, "limit", "f")[0] == "Records of f (2):"
+    monkeypatch.setenv(project_knowledge.ENV, "none")
+    assert know.lines(cfg, "ruff") == ["Nothing known about ruff."]
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv(know.ENV, "f")
+    assert cli.main(["know"]) == 0
+    assert capsys.readouterr().out.startswith("Requirements and steps of f (2):")

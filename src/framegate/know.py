@@ -1,11 +1,25 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+import os
+from collections.abc import Callable, Sequence
 from typing import Any
 
-from framegate import knowledge, repo_index
+from framegate import graph, knowledge, project_knowledge, repo_index
 from framegate.adapters import get_adapter
+from framegate.adapters.base import with_powershell
 from framegate.config import Config
+
+ENV = "FRAMEGATE_FEATURE"
+RULES = ["Bash(framegate know)", "Bash(framegate know *)"]
+FIRST = (
+    "Look up first what framegate already knows, with the shell command `framegate know`: "
+    "alone it lists this task's requirements, steps, answers and decisions and what the "
+    "project learned in earlier tasks; `framegate know <name>` (a spec ID, a symbol, a file "
+    "or a library) prints what is recorded on it, where it is defined and what uses it. Read "
+    "files for what it does not answer."
+)
+KEPT = (knowledge.DECISION, "answer")
+NO_RECORDS = "Nothing recorded yet."
 
 PREFIXES = {knowledge.REQ, knowledge.STEP, knowledge.TEST, knowledge.CODE} | {
     knowledge.FILE_OF,
@@ -48,11 +62,46 @@ def index_lines(index: repo_index.Index, query: str) -> list[str]:
     return out
 
 
+def tools(rules: Sequence[str]) -> list[str]:
+    return [*rules, *(r for r in with_powershell(RULES) if r not in rules)]
+
+
+def task_rows(cfg: Config, feature: str) -> list[knowledge.Record]:
+    rows = knowledge.read(cfg, feature)
+    if knowledge.of(rows, [knowledge.SPEC]):
+        return rows
+    return [*graph.stated(cfg, feature), *rows]
+
+
+def _about(rows: list[knowledge.Record], query: str) -> list[knowledge.Record]:
+    q = query.lower()
+    named = graph.word(q)
+    return [
+        r
+        for r in rows
+        if any(q in s.lower() for s in r.subjects) or named.search(f"{r.aspect} {r.text}".lower())
+    ]
+
+
+def overview(cfg: Config, feature: str) -> list[str]:
+    rows = task_rows(cfg, feature) if feature else []
+    stated = [r for r in knowledge.of(rows, [knowledge.SPEC]) if r.aspect == knowledge.IS]
+    out = _block(f"Requirements and steps of {feature}", [knowledge.line(r)[2:] for r in stated])
+    kept = knowledge.of(rows, KEPT)
+    out += _block(f"Answers and decisions of {feature}", [knowledge.line(r)[2:] for r in kept])
+    learned = [project_knowledge.line(r)[2:] for r in project_knowledge.given(cfg)]
+    return out + _block("Project knowledge", learned) or [NO_RECORDS]
+
+
 def lines(cfg: Config, query: str, feature: str = "") -> list[str]:
+    if not query:
+        return overview(cfg, feature)
     prefix, rest = knowledge.split(query)
     bare = rest if prefix in PREFIXES and rest else query
-    rows = knowledge.about(knowledge.read(cfg, feature), bare) if feature else []
+    rows = _about(task_rows(cfg, feature), bare) if feature else []
     out = _block(f"Records of {feature}", [knowledge.line(r)[2:] for r in rows])
+    learned = _about(project_knowledge.given(cfg), bare)
+    out += _block("Project knowledge", [project_knowledge.line(r)[2:] for r in learned])
     index = repo_index.refresh(cfg, get_adapter(cfg))
     out += index_lines(index, bare)
     if not out:
@@ -61,6 +110,6 @@ def lines(cfg: Config, query: str, feature: str = "") -> list[str]:
 
 
 def run(cfg: Config, args: Any, echo: Callable[[str], None] = print) -> int:
-    for text in lines(cfg, args.subject, args.feature):
+    for text in lines(cfg, args.subject, args.feature or os.environ.get(ENV, "")):
         echo(text)
     return 0
