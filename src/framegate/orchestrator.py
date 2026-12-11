@@ -52,11 +52,13 @@ from framegate import (
     notify,
     ported,
     procs,
+    project_knowledge,
     red_ids,
     red_tree,
     references,
     risk,
     rules,
+    slices,
     task_base,
     tool_calls,
     unrunnable,
@@ -93,6 +95,7 @@ from framegate.checks import (
     test_lint,
     test_smells,
     traceability,
+    undeclared,
     unreached,
 )
 from framegate.checks import structure as structure_check
@@ -133,16 +136,14 @@ from framegate.report import (
     since_spec_approval,
     triage_verdict,
 )
+from framegate.retro import build as build_retro_input
 from framegate.retro import (
-    add_knowledge,
-    knowledge_items,
     missing_ids,
     parse_answer_items,
     same_question,
     split_questions,
     ungeneral_changes,
 )
-from framegate.retro import build as build_retro_input
 from framegate.specs import (
     MODES,
     PlanStep,
@@ -903,17 +904,9 @@ class Orchestrator:
         return self.render(text, feature)
 
     def knowledge(self) -> str:
-        """The project knowledge file ("" if there is none), at most KNOWLEDGE_MAX_LINES."""
-        path = self.cfg.root / self.cfg.knowledge
-        if not path.is_file():
-            return ""
-        lines = path.read_text(encoding="utf-8").strip().splitlines()
-        if len(lines) > KNOWLEDGE_MAX_LINES:
-            lines = [
-                *lines[:KNOWLEDGE_MAX_LINES],
-                f"... (cut at {KNOWLEDGE_MAX_LINES} lines; the rest: {self.cfg.knowledge})",
-            ]
-        return "\n".join(lines)
+        """The project knowledge the run gets ("" = none): the knowledge file and the kept
+        records (project_knowledge.py)."""
+        return project_knowledge.text(self.cfg, KNOWLEDGE_MAX_LINES)
 
     def task_text(self, kind: str, feature: str, **extra: str) -> str:
         mode = feature_mode(self.cfg, feature)
@@ -933,6 +926,7 @@ class Orchestrator:
         if other:
             task += "\n\n" + other
         task += "\n\n" + LOOK_AROUND + "\n\n" + self.orientation(feature)
+        task += slices.text(self.adapter, feature, kind)
         if kind in BRIEF_PHASES:
             # the brief names only the commands this run's tool rules allow
             allowed = self.allowed_tools(TASK_PHASE.get(kind, kind))
@@ -4040,6 +4034,7 @@ class Orchestrator:
 
     def decision_questions(self, feature: str) -> None:
         found = decisions.ask(self.cfg, feature, self.open_questions(feature), frozenset())
+        found += undeclared.ask(self.adapter, feature, self.open_questions(feature))
         if found:
             text = "\n".join(found)
             log_event(
@@ -6195,47 +6190,12 @@ class Orchestrator:
         return EXIT_OK
 
     def learn(self, feature: str, picks: list[str]) -> int:
-        """Append the retro's project-knowledge proposals the human accepted (`K1 K3`, or
-        `all`) to the knowledge file, commit it and tag the commit knowledge-update/<f> (the
-        frame diff allows exactly that change; agents cannot edit the file)."""
-        prop = self.fdir(feature) / "retro_proposals.md"
-        items = knowledge_items(prop.read_text(encoding="utf-8") if prop.is_file() else "")
-        if not items:
-            raise WorkflowError(
-                f"No project-knowledge proposals (K1, ...) in {self.rel(prop)}: run the retro."
-            )
-        wanted = {p.strip().upper().lstrip("K") for x in picks for p in x.split(",") if p.strip()}
-        chosen = items if "ALL" in wanted else [i for i in items if str(i[0]) in wanted]
-        unknown = sorted(wanted - {str(i[0]) for i in items} - {"ALL"})
-        if unknown or not chosen:
-            have = ", ".join(f"K{n}" for n, _, _ in items)
-            raise WorkflowError(f"Pick from {have} (or all); unknown: {', '.join(unknown) or '-'}")
-        path = self.cfg.root / self.cfg.knowledge
-        text = (
-            path.read_text(encoding="utf-8")
-            if path.is_file()
-            else package_text("templates", "project.md")
-        )
-        for _, section, fact in chosen:
-            text = add_knowledge(text, section, f"- {fact} ({feature})")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
-        names = ", ".join(f"K{n}" for n, _, _ in chosen)
-        git(self.cfg, "add", "--", self.cfg.knowledge)
-        git(
-            self.cfg,
-            "commit",
-            "-q",
-            "-m",
-            f"{feature}: project knowledge from the retro ({names})",
-            "--",
-            self.cfg.knowledge,
-        )
-        set_marker(self.cfg, knowledge_tag(feature))
-        log_event(self.cfg, feature, "knowledge_added", items=[list(i) for i in chosen])
-        self.echo(
-            f"Added {names} to {self.cfg.knowledge} (committed, tagged {knowledge_tag(feature)})."
-        )
+        """Keep retro facts (`K1 K3`, `all`), answers and decisions of the task as project
+        knowledge (project_knowledge.py); without picks: what can be kept."""
+        try:
+            self.echo(project_knowledge.learn(self.cfg, feature, picks))
+        except ValueError as e:
+            raise WorkflowError(str(e)) from e
         return EXIT_OK
 
     def finish(self, feature: str) -> int:

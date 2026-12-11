@@ -612,27 +612,6 @@ def knowledge_items(proposals: str) -> list[tuple[int, str, str]]:
     return items
 
 
-def add_knowledge(text: str, section: str, line: str) -> str:
-    """`text` (a knowledge file) with `line` added at the end of `## <section>` (case-insensitive;
-    a missing section is appended)."""
-    lines = text.rstrip("\n").splitlines()
-    start = next(
-        (
-            i
-            for i, x in enumerate(lines)
-            if x.startswith("## ") and x[3:].strip().lower() == section.strip().lower()
-        ),
-        None,
-    )
-    if start is None:
-        return "\n".join([*lines, "", f"## {section.strip()}", line]) + "\n"
-    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
-    at = end
-    while at > start + 1 and not lines[at - 1].strip():
-        at -= 1
-    return "\n".join([*lines[:at], line, *lines[at:]]) + "\n"
-
-
 _FENCE = re.compile(r"^(```|~~~)[ \t]*diff\b.*?^\1", re.M | re.S)
 _GENERAL_FILE = re.compile(r"specs/_template|templates/specs/|\broles/\w+\.md")
 _GENERAL_RULE = re.compile(r"^\W*General rule\W*:\W*\w", re.M | re.I)

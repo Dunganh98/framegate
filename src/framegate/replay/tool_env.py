@@ -6,6 +6,10 @@ import os
 import pathlib
 import shutil
 import sys
+from typing import Any
+
+from framegate import project_knowledge
+from framegate.agent_env import MCP_ENV
 
 FOLDER = "tool"
 BIN = "Scripts" if os.name == "nt" else "bin"
@@ -50,3 +54,15 @@ def source() -> str:
         return f"{vcs['vcs']}+{origin['url']}@{vcs['commit_id']}" if vcs else str(origin["url"])
     except (importlib.metadata.PackageNotFoundError, ValueError, KeyError, AttributeError):
         return f"git+{SOURCE_URL}@v{framegate.__version__}"
+
+
+def pass_on(args: Any) -> None:
+    if getattr(args, "no_mcp", False):
+        os.environ[MCP_ENV] = "0"
+    if getattr(args, "learned", None):
+        os.environ[project_knowledge.ENV] = args.learned
+
+
+def notes() -> list[str]:
+    learned = os.environ.get(project_knowledge.ENV, "")
+    return [f"project knowledge: {learned}"] if learned else []

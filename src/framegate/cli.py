@@ -49,8 +49,8 @@ commands:
                           error): any phase after "spec OK"; the task's state stays as it is
   note <feature> TEXT     one line of what happened in the chat (a question to the user and
                           the reply, something done by hand, a refusal), for the retro
-  learn <feature> K1 [K3 ...|all]  add the retro's project-knowledge proposals you accept to
-                          the knowledge file ([project] knowledge), committed
+  learn <feature> [K1 K3 ...|all|ID]  keep retro facts, answers or decisions of the task as
+                          project knowledge (knowledge.jsonl, committed); no pick: list them
   keep <feature> 1 3 [...|take|all|none]  record which retro proposals you accept in the
                           retro backlog (metrics/retro_backlog.md), committed
   backlog [list] [--all] [--scope framework|project]   the open proposals (--all: every one)
@@ -222,7 +222,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-retro", action="store_true", required=True, help="skip the retro")
     p = sub.add_parser("learn", help="add accepted retro knowledge proposals (K1 ...)")
     p.add_argument("feature")
-    p.add_argument("items", nargs="+", help="K numbers (K1 K3 or 1,3) or all")
+    p.add_argument("items", nargs="*", help="K1 K3, all, or an answer / decision id; none: list")
     p = sub.add_parser("keep", help="record the retro proposals you accept in the backlog")
     p.add_argument("feature")
     p.add_argument("items", nargs="+", help="proposal numbers (1 3 or 1,3), take, all or none")

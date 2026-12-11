@@ -23,6 +23,7 @@ MAX_TEXT = 1000
 EFFECTS = {
     decisions.WHO: {"A": NOTHING, "B": SPEC},
     old_tests.WHO: {"A": NOTHING, "B": CODE},
+    "dependency": {"A": NOTHING, "B": CODE},
     dismissed.WHO: {"A": NOTHING, "B": NOTHING, "C": SPEC},
 }
 #: askers whose item is never asked with another one
@@ -33,6 +34,7 @@ OWN = (
     old_tests.WHO,
     dismissed.WHO,
     "final gates",
+    "dependency",
     "repair review",
 )
 _DECISION = re.compile(r"^\[[^\]]+\]\s*(D\d+)\s*\((\w+),\s*([^)]*)\)")

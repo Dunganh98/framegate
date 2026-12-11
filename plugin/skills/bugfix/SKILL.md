@@ -97,7 +97,9 @@ Deferred work: read the entries `framegate deferred --file <path>` prints for th
 task touches; when the task does one, write `Resolves: D<n>` in requirements.md.
 When a requirement changes what an input may be (None, another type or unit, a wider
 range): run `framegate uses <name>` for that function or variable, check every use site it
-lists and name in design.md each one that must change.
+lists and name in design.md each one that must change. `framegate know <name>` prints what
+is recorded about a symbol, a file or a library: where it is defined, who uses it, which
+tests name it, whether the library is declared.
 Requirements come from the task only: a spec never requires text in a docstring, a comment
 or a doc, and neither you nor an agent of the run edits a documentation file. What a doc
 should say afterwards (the work makes it out of date, or the task goes another way than the

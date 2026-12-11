@@ -32,6 +32,11 @@ def add_parser(sub: Any) -> None:
     p.add_argument("--score-only", action="store_true", help="score the existing runs again")
     p.add_argument("--force", action="store_true", help="also candidates that have a score")
     p.add_argument(
+        "--learned",
+        choices=("all", "setup", "none"),
+        help="the project knowledge the runs get (default: the project's own setting)",
+    )
+    p.add_argument(
         "--no-mcp",
         action="store_true",
         help="framegate's agents start without the user's MCP servers",

@@ -174,7 +174,8 @@ fail for no reason. Reading files and git log/diff/status are fine.
    proposals and facts to keep? (default: the ones marked take, and all facts)". On the reply
    run `framegate keep <f> 1 3 5` for the proposals (the numbers the user keeps; `take` =
    the ones marked take, `all`, `none`) and `framegate learn <f> K1 K3` (or `all`) for the
-   facts; nothing is added without the user's pick. `keep` writes the pick to the retro
+   facts (`framegate learn <f>` lists the task's answers and decisions that can be kept the
+   same way: show them and ask once); nothing is added without the user's pick. `keep` writes the pick to the retro
    backlog (tracked: it survives the cleanup; proposals not kept are counted if they come
    back) and prints the kept ones; say in one line where they are (`framegate backlog`).
    Applying proposals is separate work, only if the user asks; the full file on request.

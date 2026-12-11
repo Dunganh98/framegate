@@ -15,7 +15,7 @@ import time
 import pytest
 
 from conftest import DemoRepo, git, marker
-from framegate import orchestrator, procs
+from framegate import orchestrator, procs, project_knowledge
 from framegate.adapters import get_adapter
 from framegate.checks import frame_diff
 from framegate.config import load_config
@@ -860,8 +860,8 @@ def test_project_knowledge_reaches_the_agents_and_grows_from_the_retro(
     demo_repo: DemoRepo, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """`framegate init` creates .framegate/project.md; the spec brief and the agents (not the
-    summary agent) get it; the retro proposes facts, `framegate learn` adds the picked ones
-    (committed, tagged, allowed by the frame diff)."""
+    summary agent) get it; the retro proposes facts, `framegate learn` keeps the picked ones as
+    records beside it (committed, tagged, allowed by the frame diff)."""
     r = demo_repo
     r.add_toml(FAST)
     r.defer_tests_gate()
@@ -889,14 +889,14 @@ def test_project_knowledge_reaches_the_agents_and_grows_from_the_retro(
     )
     assert r.af("learn", "demo", "K9") == 1
     assert r.af("learn", "demo", "K1") == 0
-    text = kfile.read_text(encoding="utf-8")
-    harness = text.split("## Test harness")[1].split("## Tools")[0]
-    assert "- demo data comes from DATA (demo)" in harness and "no scan" not in text
-    assert "project knowledge from the retro (K1)" in git(r.root, "log", "-1", "--format=%s")
+    cfg = load_config(r.root)
+    (row,) = project_knowledge.read(cfg)
+    assert row.data == {"origin": "retro", "task": "demo", "was": "K1"}
+    assert "- P1 [Test harness] demo data comes from DATA (demo)" in project_knowledge.text(cfg, 9)
     adapter = get_adapter(load_config(r.root))
     assert frame_diff.check(adapter, "demo").status == "PASS"
     assert [e["items"] for e in r.events() if e["kind"] == "knowledge_added"] == [
-        [[1, "Test harness", "demo data comes from DATA"]]
+        [["K1", "Test harness", "demo data comes from DATA"]]
     ]
 
 

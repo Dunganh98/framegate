@@ -53,6 +53,10 @@ def config_update_tag(feature: str) -> str:
     return f"config-update/{feature}"
 
 
+def _records(cfg: Config) -> str:
+    return cfg.knowledge.rpartition("/")[0] + "/knowledge.jsonl"
+
+
 def allowed_spec_changes(cfg: Config, feature: str, untracked: set[str]) -> set[str]:
     """Spec files of the feature changed by the tagged SPEC_UPDATE commit and test files
     changed by the tagged test update, and the knowledge file changed by `framegate learn`
@@ -64,6 +68,7 @@ def allowed_spec_changes(cfg: Config, feature: str, untracked: set[str]) -> set[
             cfg, feature, tests_update_tag(feature), cfg.paths.tests.rstrip("/") + "/", untracked
         )
         | _tagged(cfg, feature, knowledge_tag(feature), cfg.knowledge, untracked)
+        | _tagged(cfg, feature, knowledge_tag(feature), _records(cfg), untracked)
         | _tagged(cfg, feature, config_update_tag(feature), CONFIG_FILE, untracked)
     )
 

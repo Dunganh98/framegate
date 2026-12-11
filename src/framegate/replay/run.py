@@ -19,7 +19,6 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from framegate import procs
-from framegate.agent_env import MCP_ENV
 from framegate.config import ConfigError, load_config
 from framegate.detached import ENV as DETACH_ENV
 from framegate.replay import MAX_HOURS, MAX_USD, reuse, tool_env
@@ -343,6 +342,7 @@ def run_one(c: Candidate, opts: Options, src: pathlib.Path) -> dict[str, Any]:
     late = row.get("extra_failed") or []
     notes += [f"extra tests failed: {', '.join(late)}"[:200]] if late else []
     notes += ["setup reused"] if state.get(reuse.KEY) else []
+    notes += tool_env.notes()
     notes += [state.get("stopped") or ("" if stage == "DONE" else f"ended at {stage}")]
     notes += [outcome(lay.driver)] if stage != "DONE" else []
     notes += [f"retro {state['retro']}"] if "retro" in state else []
@@ -416,8 +416,7 @@ def main(args: argparse.Namespace) -> int:
         why = "is this round's own folder" if old == out else "has no runs/ folder"
         print(f"error: --reuse-setup: {old} {why}", file=sys.stderr)
         return 2
-    if getattr(args, "no_mcp", False):
-        os.environ[MCP_ENV] = "0"  # run_env passes it on to every sandbox process
+    tool_env.pass_on(args)  # run_env passes them on to every sandbox process
     opts = Options(
         out,
         path.parent,

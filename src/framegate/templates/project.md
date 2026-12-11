@@ -4,7 +4,8 @@
      reviewer, diagnosis, retro). Facts about this project that no single spec repeats: one line
      each, short, verifiable. Keep it under ~150 lines: merge or delete lines that no longer hold.
      The retro proposes additions ("## Project knowledge" in retro_proposals.md);
-     `framegate learn <feature> <K-numbers>` appends the ones you accept. Agents cannot edit this
+     `framegate learn <feature> <K-numbers>` keeps the ones you accept as records in
+     knowledge.jsonl beside this file (the agents get them too). Agents cannot edit either
      file during a run. -->
 
 ## Architecture rules

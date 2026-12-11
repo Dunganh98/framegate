@@ -94,7 +94,7 @@ DEFAULT_ID_PATTERN = r"\b[A-Z][A-Z0-9]{1,9}-[REI]-\d{3}\b"
 
 # section -> key -> accepted python type(s). "phases.<PHASE>" is handled separately.
 SCHEMA: dict[str, dict[str, tuple[type, ...]]] = {
-    "project": {"language": (str,), "knowledge": (str,)},
+    "project": {"language": (str,), "knowledge": (str,), "learned": (str,)},
     "paths": {
         "src": (str, list),
         "tests": (str,),
