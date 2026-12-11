@@ -116,23 +116,6 @@ def test_the_reviewer_s_task_lists_the_decisions_to_judge(tmp_path: pathlib.Path
     assert after_gate.context(cfg, "f") == ""
 
 
-def test_decide_lists_the_rows_and_records_an_answer(tmp_path: pathlib.Path) -> None:
-    from framegate.cli import build_parser
-
-    cfg = parse_config(tmp_path, {})
-    decisions.take(cfg, "f", NOTE)
-    said: list[str] = []
-    parse = build_parser().parse_args
-    assert decisions.run(cfg, parse(["decide", "f"]), said.append) == 0
-    assert said[0] == "3 decision(s) of f, 1 without a source."
-    assert said[2] == "- D2 default [FT-R-001, FT-R-002]: page size is 50 (no source)"
-    assert decisions.run(cfg, parse(["decide", "f", "D2", "keep", "50"]), said.append) == 0
-    assert said[-1] == "- D2 default [FT-R-001, FT-R-002]: page size is 50 (answer keep 50)"
-    assert decisions.run(cfg, parse(["decide", "f", "D9", "x"]), said.append) == 1
-    assert decisions.run(cfg, parse(["decide", "f", "D1"]), said.append) == 1
-    assert len(decisions.unsourced(decisions.read(cfg, "f"))) == 0
-
-
 @pytest.mark.parametrize(
     ("kind", "text", "source"),
     [("guess", "x", ""), ("default", "x", "memory"), ("default", "  ", "code")],
@@ -159,7 +142,7 @@ def test_a_source_is_read_with_a_comma_after_it_and_a_full_stop_behind(
 
 
 def test_a_decision_without_a_source_is_a_final_gate_item_once(tmp_path: pathlib.Path) -> None:
-    from framegate.orchestrator import ALWAYS_ASKED
+    from framegate import gate_items
 
     cfg = parse_config(tmp_path, {})
     cfg.feature_out("f").mkdir(parents=True)
@@ -175,4 +158,4 @@ def test_a_decision_without_a_source_is_a_final_gate_item_once(tmp_path: pathlib
     path = cfg.feature_out("f") / "open_questions.md"
     assert path.read_text(encoding="utf-8") == f"- {found[0]}\n"
     assert decisions.ask(cfg, "f", found, frozenset({"D3"})) == []
-    assert decisions.WHO in ALWAYS_ASKED
+    assert decisions.WHO in gate_items.OWN

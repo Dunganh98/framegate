@@ -69,7 +69,6 @@ commands:
                           `stats` counts them, a later task's retro sees the open ones on
                           its files or spec IDs
   defect --close X3 [--fix ...]   the fix is in; defect [--all]: list the open (all) ones
-  decide <feature> [D<n> ANSWER]  the task's decisions; D<n>: your answer is its source
   auto [on|off]           low-risk final gates without you ([gates] final): on (between
                           tasks), off, or no word: the state and what the track record of
                           your past final-gate decisions still needs
@@ -239,9 +238,6 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--file", default="", help="only the entries on this file")
     p.add_argument("--later", default="", help="add: split this over-limit file later")
     p.add_argument("--feature", default="", help="with --later: the task that deferred it")
-    p = sub.add_parser("decide", help="a task's decisions; your answer as a decision's source")
-    p.add_argument("feature")
-    p.add_argument("answer", nargs=argparse.REMAINDER, metavar="D<n> ANSWER")
     p = sub.add_parser("know", help="what is known about a symbol, file, spec ID or library")
     p.add_argument("subject")
     p.add_argument("--feature", default="", help="also this task's records on it")
@@ -472,8 +468,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             from framegate import stats
 
             return stats.run(cfg, args.feature, as_json=args.json, risk=args.risk)
-        if args.command in ("defect", "deferred", "decide", "know", "uses"):
-            name = {"defect": "defects", "decide": "decisions"}.get(args.command, args.command)
+        if args.command in ("defect", "deferred", "know", "uses"):
+            name = {"defect": "defects"}.get(args.command, args.command)
             return int(importlib.import_module(f"framegate.{name}").run(cfg, args))
         if args.command == "auto":
             from framegate import auto_final

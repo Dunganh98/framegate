@@ -275,7 +275,7 @@ def test_answer_parked_redoes_only_parked_items(demo_repo: DemoRepo) -> None:
     prog = r.progress()
     assert prog["phase"] == "SPEC_UPDATE" and prog["redo_mode"] and prog["parked"] == []
     archive = read(r, "out/demo/questions_archive.md")
-    assert "[step 2 - neg]" in archive and "neg(0) is 0." in archive
+    assert "[parked] step 2 - neg: " in archive and "neg(0) is 0." in archive
 
     n = len(r.calls())
     assert r.af("run", "demo") == EXIT_GATE and gate(r) == "final"

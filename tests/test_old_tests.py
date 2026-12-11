@@ -3,8 +3,8 @@ from __future__ import annotations
 import pathlib
 
 from conftest import git, init_git
+from framegate import gate_items
 from framegate.checks import old_tests
-from framegate.orchestrator import ALWAYS_ASKED
 from test_checks import adapter_for, write
 
 SRC = "def clamp(x):\n    return max(0, x)\n"
@@ -46,4 +46,16 @@ def test_an_old_test_that_fails_on_the_result_is_a_question(tmp_path: pathlib.Pa
     assert q.startswith("1 existing test(s) the task changed fail on the result in the form")
     assert "tests.test_a::test_a_float_is_kept (assert 1 == 1.5" in q
     assert q.endswith("No default: choose.")
-    assert old_tests.WHO in ALWAYS_ASKED and old_tests.is_question(f"[old tests] {q}")
+    assert old_tests.WHO in gate_items.OWN and old_tests.is_question(f"[old tests] {q}")
+
+
+def test_an_old_test_the_spec_lists_as_changing_is_no_question(tmp_path: pathlib.Path) -> None:
+    adapter = adapter_for(tmp_path, {"paths": {"src": "src"}})
+    name = "tests.test_a::test_a_float_is_kept"
+    assert not old_tests.listed(adapter.cfg, "f", name)
+    spec = "## Test data and fixtures\n- `tests/test_a.py::test_a_float_is_kept`: ints now\n"
+    spec += "- `tests/test_a.py::test_a_negative_is_zero` (unchanged)\n"
+    write(tmp_path, "specs/f/requirements.md", spec)
+    assert old_tests.listed(adapter.cfg, "f", name)
+    assert not old_tests.listed(adapter.cfg, "f", "tests.test_a::test_a_negative_is_zero")
+    assert not old_tests.listed(adapter.cfg, "f", "tests.test_ab::test_a_float_is_kept")

@@ -389,9 +389,8 @@ def final_facts(
     out += [f"{n}. {_one_line(t)}" for n, t in enumerate(items, 1)] or ["None."]
     out += [
         "",
-        "Put each one in final_brief.md under `## Questions`, `## Decisions I made` or "
-        "`## Left out`, named by its number in brackets (`[3]`; the summary role says which). "
-        f"Questions you add (questions.md) are numbered after these ({len(items)} + 1, ...).",
+        "framegate asks them at the gate: write no question, decision or note about them "
+        "in final_brief.md. A question you add goes to questions.md.",
     ]
     if code_map:
         out += ["", "## Code map", "", code_map]

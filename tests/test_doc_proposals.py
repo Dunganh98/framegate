@@ -212,7 +212,7 @@ def test_every_template_has_the_section_and_the_agents_are_told() -> None:
     for role in ("tests", "review", "test_review"):
         assert "wording of a doc, a docstring or a comment" in package_text("roles", f"{role}.md")
     assert "match the whole message for one input" in package_text("roles", "tests.md")
-    assert "`[doc update]`" in package_text("roles", "summary.md")
+    assert '"Proposed doc updates"' in package_text("roles", "summary.md")
     assert "Apply exactly those" in package_text("roles", "docs.md")
 
 

@@ -47,6 +47,7 @@ from framegate import (
     env_gaps,
     followup,
     format_split,
+    gate_items,
     newly_red,
     notify,
     ported,
@@ -445,14 +446,6 @@ REPAIR_REVIEW = (
     "## The repair diff\n"
 )
 REPAIR_WHO = "repair review"
-ALWAYS_ASKED = (
-    GATES_WHO,
-    doc_proposals.WHO,
-    REPAIR_WHO,
-    dismissed.WHO,
-    decisions.WHO,
-    old_tests.WHO,
-)
 REPAIR_FILE = "repair_review.md"
 #: the question of an objection that stands after the one retry: the owner must choose
 REPAIR_ASK = (
@@ -4046,13 +4039,7 @@ class Orchestrator:
             )
 
     def decision_questions(self, feature: str) -> None:
-        done = answered.answers(read_events(self.cfg, feature))
-        skip = frozenset(
-            r.id
-            for r in decisions.unsourced(decisions.read(self.cfg, feature))
-            if answered.key(f"[{decisions.WHO}] {decisions.question(r)}") in done
-        )
-        found = decisions.ask(self.cfg, feature, self.open_questions(feature), skip)
+        found = decisions.ask(self.cfg, feature, self.open_questions(feature), frozenset())
         if found:
             text = "\n".join(found)
             log_event(
@@ -4110,9 +4097,8 @@ class Orchestrator:
         (d / "final_brief.md").unlink(missing_ok=True)
         self.agent("SUMMARY", feature, prog, self.task_text("SUMMARY", feature))
         self.collect_questions(feature, "SUMMARY", "summary agent")
-        self.check_final_brief(feature, prog)
-        merged = briefs.groups(self.final_brief_plan(feature, prog))
-        if merged:  # gate items the brief asks as one (the others take its answer)
+        merged = gate_items.write(self.cfg, feature, self.final_items(feature, prog))
+        if merged:  # gate items asked as one
             log_event(self.cfg, feature, "gate_items_merged", groups=merged)
         prog["code_map"] = self.code_map_state(feature, self.commit_code_map(feature))
         summary = d / "final_summary.md"
@@ -4211,66 +4197,14 @@ class Orchestrator:
         prov = [f"[provisional] {provisional_item(prog)}"] if prog.get("provisional") else []
         return [*parked, *prov, *self.open_questions(feature)]
 
-    def must_ask(self, feature: str, prog: dict[str, Any]) -> set[int]:
-        """Final-gate items the brief always asks: parked work and the provisional steps (the
-        first items of final_items; they block the run until answered), and a failed check
-        whose tool gave no result (only the human can say: again, or finish without it)."""
-        n = len(prog.get("parked") or []) + (1 if prog.get("provisional") else 0)
-        tool = {
-            i
-            for i, item in enumerate(self.final_items(feature, prog), 1)
-            if item.startswith(tuple(f"[{w}] " for w in ALWAYS_ASKED))
-        }
-        return set(range(1, n + 1)) | tool
-
     def final_brief_sections(self, feature: str) -> dict[str, list[str]]:
         p = self.fdir(feature) / "final_brief.md"
         return briefs.sections(p.read_text(encoding="utf-8") if p.is_file() else "")
 
     def final_brief_plan(self, feature: str, prog: dict[str, Any]) -> briefs.BriefPlan:
         """The final gate's questions as the brief shows them (numbered 1..k), mapped to the
-        gate items; the items the summary agent decided or left out."""
-        return briefs.plan(
-            self.final_brief_sections(feature),
-            self.final_items(feature, prog),
-            self.must_ask(feature, prog),
-        )
-
-    def check_final_brief(self, feature: str, prog: dict[str, Any]) -> None:
-        """Not blocking: duplicates, closed items or notes asked as questions, questions with
-        one option, gate items placed nowhere -> the summary agent rewrites final_brief.md once."""
-        if not (self.fdir(feature) / "final_brief.md").is_file():
-            return  # the gate brief falls back to generated lines
-        items = self.final_items(feature, prog)
-        n_items = len(items)
-        problems = briefs.check_brief(
-            self.final_brief_sections(feature), n_items, self.must_ask(feature, prog), items
-        )
-        log_event(self.cfg, feature, "brief_check", problems=problems, rewrite=bool(problems))
-        if not problems:
-            return
-        self.progress(feature, f"[SUMMARY] final brief: {len(problems)} problem(s), rewriting once")
-        out = self.cfg.paths.out
-        task = (
-            f"Feature '{feature}': rewrite {out}/{feature}/final_brief.md only (the summary role's "
-            "brief rules; the gate items: the end of "
-            f"{out}/{feature}/final_facts.md, plus any you added to questions.md, numbered "
-            f"after them). A check of the brief found:\n"
-            + "\n".join(f"- {x}" for x in problems)
-            + "\nFix these; keep the rest of the brief. Do not change final_summary.md or the "
-            "code map."
-        )
-        self.agent("SUMMARY", feature, prog, task)
-        self.collect_questions(feature, "SUMMARY", "summary agent")
-        items = self.final_items(feature, prog)
-        left = briefs.check_brief(
-            self.final_brief_sections(feature), len(items), self.must_ask(feature, prog), items
-        )
-        log_event(self.cfg, feature, "brief_check", problems=left, rewrite=False)
-        if left:
-            self.progress(
-                feature, f"[SUMMARY] final brief: {len(left)} problem(s) left (not blocking)"
-            )
+        gate items (gate_items.py)."""
+        return gate_items.plan_of(self.cfg, feature, self.final_items(feature, prog))
 
     def map_brief_answers(self, feature: str, prog: dict[str, Any], text: str) -> str:
         """answers.md as the chat wrote it (numbered as the brief showed the questions) ->
@@ -5877,15 +5811,7 @@ class Orchestrator:
         shown = split_questions(open_q)
         prov_item = provisional_item(prog) if gate == "final" else ""
         if gate == "final":
-            shown = (
-                [
-                    f"[{p['label']}] {p.get('question') or p.get('reason')}"
-                    + self.parked_ask(prog, p)
-                    for p in prog.get("parked") or []
-                ]
-                + ([prov_item] if prov_item else [])
-                + shown
-            )
+            shown = self.final_items(feature, prog)
         # `asked`: the question as the agent wrote it (the chat rewords it in plain words in
         # `Q:`, so the retro could not find the answers of reworded questions)
         items = [
@@ -6014,13 +5940,13 @@ class Orchestrator:
                 }
         # only defaults (a doc answer: the docs step after the approval applies it): no run,
         # the gate is approved as it stands
-        docs_only = {
+        no_run = {
             it["n"]
             for it in items
             if doc_proposals.asked(it["asked"])
             and doc_proposals.verdict(it["asked"], str(it["a"])) != "rejected"
-        }
-        if items and all(dflt[it["n"]] or it["n"] in docs_only for it in items):
+        } | gate_items.settle(self.cfg, feature, ref, items)
+        if items and all(dflt[it["n"]] or it["n"] in no_run for it in items):
             return self.approve_by_defaults(feature, prog, gate, logged, shown, reply)
         if gate == "tests":
             self.archive_questions(feature, "tests gate", open_q, reply)

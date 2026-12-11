@@ -5,6 +5,8 @@ import re
 
 from framegate import unrunnable
 from framegate.adapters.base import LanguageAdapter, TestCase
+from framegate.checks import named_tests
+from framegate.config import Config
 from framegate.state import GitError, git
 
 WHO = "old tests"
@@ -38,6 +40,16 @@ def _original(name: str) -> str:
     return re.sub(rf"_{MARK}\b|\b{MARK}_", "", name)
 
 
+def listed(cfg: Config, feature: str, name: str) -> bool:
+    def has(word: str) -> bool:
+        return bool(re.search(rf"(?<!\w){re.escape(word)}(?!\w)", name))
+
+    return any(
+        not same and has(pathlib.PurePosixPath(rel).stem) and all(map(has, names))
+        for rel, names, same in named_tests.named(cfg, feature)
+    )
+
+
 def failing(adapter: LanguageAdapter, feature: str, base: str) -> list[TestCase] | None:
     cfg = adapter.cfg
     files = changed_files(adapter, base)
@@ -64,7 +76,9 @@ def failing(adapter: LanguageAdapter, feature: str, base: str) -> list[TestCase]
     return [
         TestCase(_original(c.name), c.outcome, c.message)
         for c in run.cases
-        if c.outcome in ("failed", "error") and unrunnable.entry_of(cfg, _original(c.name)) is None
+        if c.outcome in ("failed", "error")
+        and unrunnable.entry_of(cfg, _original(c.name)) is None
+        and not listed(cfg, feature, _original(c.name))
     ]
 
 

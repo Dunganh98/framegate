@@ -521,8 +521,8 @@ def _final_brief(
     lines += _items_block('Questions (answer by number; "ok" takes every default)', questions)
     if plan.left_out:
         lines.append(
-            f"Left out of the questions: {len(plan.left_out)} gate item(s) (asked twice, "
-            "answered, or a note; on request)."
+            f"Left out of the questions: {len(plan.left_out)} gate item(s) (the same "
+            "question or the same test as one above; on request)."
         )
     lines += followup.all_brief_lines(orch.cfg, feature)
     lines += doc_proposals.brief_lines(orch.cfg, feature)

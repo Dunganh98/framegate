@@ -240,7 +240,8 @@ def test_a_tool_failure_is_asked_not_repaired(
     first = items[asked[0] - 1]
     assert len(asked) == 1 and "A: finish without this check (approve as is) (default)" in first
     assert takes_default(first, "ok") and not takes_default(first, "Yes, run them again.")
-    assert orch.must_ask("demo", r.progress()) == set(asked)  # the brief cannot leave it out
+    shown = [n for n, _ in orch.final_brief_plan("demo", r.progress()).questions]
+    assert set(asked) <= set(shown)  # asked on its own
 
     def run_again() -> list[str]:
         (r.root / "out/demo/answers.md").write_text(

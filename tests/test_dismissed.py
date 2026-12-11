@@ -2,8 +2,7 @@ from __future__ import annotations
 
 import pathlib
 
-from framegate import defaults, dismissed
-from framegate.orchestrator import ALWAYS_ASKED
+from framegate import defaults, dismissed, gate_items
 
 REVIEW = """\
 ## Findings
@@ -29,5 +28,5 @@ def test_a_dismissed_high_finding_is_a_final_gate_question(tmp_path: pathlib.Pat
         "the spec: `test_other_horizons_build_a_message` — KAR-R-001 — **high** — "
     )
     assert "Triage: the design calls the input undefined. A: later: a follow-up task" in line
-    assert dismissed.WHO in ALWAYS_ASKED  # the brief cannot leave it out
+    assert dismissed.WHO in gate_items.OWN  # asked on its own
     assert defaults.defers_change(line)  # the default answer puts it on the deferred list

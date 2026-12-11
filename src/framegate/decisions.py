@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from typing import Any
 
 from framegate import knowledge
 from framegate.config import Config
@@ -232,18 +230,3 @@ def line(row: Decision) -> str:
     ids = ", ".join(row.spec_ids) or "none"
     source = f"{row.source} {row.ref}".strip() or "no source"
     return f"- {row.id} {row.kind} [{ids}]: {row.text} ({source})"
-
-
-def run(cfg: Config, args: Any, echo: Callable[[str], None] = print) -> int:
-    if args.answer:
-        try:
-            echo(line(answer(cfg, args.feature, args.answer[0], " ".join(args.answer[1:]))))
-        except ValueError as e:
-            echo(f"error: {e}")
-            return 1
-        return 0
-    rows = read(cfg, args.feature)
-    echo(f"{len(rows)} decision(s) of {args.feature}, {len(unsourced(rows))} without a source.")
-    for row in rows:
-        echo(line(row))
-    return 0
