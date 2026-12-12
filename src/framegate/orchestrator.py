@@ -4017,7 +4017,7 @@ class Orchestrator:
             cases = None
         asked = self.open_questions(feature)
         old = [q for q in asked if old_tests.is_question(q)]
-        new = [f"[{old_tests.WHO}] {old_tests.question(cases)}"] if cases else []
+        new = [f"[{old_tests.WHO}] {old_tests.question(self.cfg, feature, cases)}"] if cases else []
         done = answered.answers(read_events(self.cfg, feature))
         new = [q for q in new if answered.key(q) not in done]
         if cases is not None:

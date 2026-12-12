@@ -3,7 +3,7 @@ from __future__ import annotations
 import pathlib
 import re
 
-from framegate import unrunnable
+from framegate import defaults, unrunnable
 from framegate.adapters.base import LanguageAdapter, TestCase
 from framegate.checks import named_tests
 from framegate.config import Config
@@ -14,8 +14,10 @@ REPORT = "old_tests.xml"
 MAX_NAMES = 8
 ASK = (
     " A: meant: what they proved goes with this task / B: not meant: the code keeps that "
-    "behaviour too (redo; say which tests). No default: choose."
+    "behaviour too (redo; say which tests)."
 )
+ASK_NAMED = ASK.replace(" / B:", " (default) / B:")
+NAMED = "the spec names it as changing"
 #: marks the copy of a test file's old text (LanguageAdapter.old_form_path)
 MARK = "fgold"
 
@@ -76,22 +78,23 @@ def failing(adapter: LanguageAdapter, feature: str, base: str) -> list[TestCase]
     return [
         TestCase(_original(c.name), c.outcome, c.message)
         for c in run.cases
-        if c.outcome in ("failed", "error")
-        and unrunnable.entry_of(cfg, _original(c.name)) is None
-        and not listed(cfg, feature, _original(c.name))
+        if c.outcome in ("failed", "error") and unrunnable.entry_of(cfg, _original(c.name)) is None
     ]
 
 
-def question(cases: list[TestCase]) -> str:
+def question(cfg: Config, feature: str, cases: list[TestCase]) -> str:
+    named = [listed(cfg, feature, c.name) for c in cases]
     shown = [
-        f"{c.name} ({(c.message.strip().splitlines() or ['no message'])[0][:120]})"
-        for c in cases[:MAX_NAMES]
+        f"{c.name} ({(c.message.strip().splitlines() or ['no message'])[0][:120]}"
+        f"{'; ' + NAMED if own and not all(named) else ''})"
+        for c, own in list(zip(cases, named, strict=True))[:MAX_NAMES]
     ]
     more = f"; and {len(cases) - MAX_NAMES} more" if len(cases) > MAX_NAMES else ""
+    what = "the spec names as changing" if all(named) else "the task changed"
     return (
-        f"{len(cases)} existing test(s) the task changed fail on the result in the form they "
+        f"{len(cases)} existing test(s) {what} fail on the result in the form they "
         f"had before the task: {'; '.join(shown)}{more}. The task's tests no longer prove what "
-        f"these proved.{ASK}"
+        f"these proved.{ASK_NAMED if all(named) else ASK + ' ' + defaults.NO_DEFAULT}"
     )
 
 
