@@ -304,8 +304,8 @@ whole spec (repr, str, or str in literal quotes); the tests match the whole mess
    Whatever changes what a caller sees or what is stored was asked in step 2 or is under
    "Questions"; it is never under "Decisions I made for you".
 7. Ask: "Is the spec OK? Then I start the run." (default: yes, with the defaults of any open
-   questions). An "ok" while questions are open: write their defaults into the spec and
-   spec_brief.md first, say so in one line, then Part 2. Answers or changes: update the spec,
+   questions). The spec already holds the default of every open question, so an
+   "ok" while questions are open changes no spec file: Part 2. Answers or changes: update the spec,
    the stubs and spec_brief.md, show the changed brief sections only, ask again. The spec files themselves only on request ("show
    me the plan", "more detail on step 2": show that part).
 

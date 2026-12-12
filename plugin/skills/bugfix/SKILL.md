@@ -217,8 +217,8 @@ whole spec (repr, str, or str in literal quotes); the tests match the whole mess
        **Questions** — the real decisions still open ("None.")
 
 5. Ask: "Is the report OK? Then I start the run." (default: yes, with the defaults of any open
-   questions). An "ok" while questions are open: write their defaults into the spec and
-   spec_brief.md first, say so in one line, then Part 2. Answers or changes: update the spec
+   questions). The spec already holds the default of every open question, so an
+   "ok" while questions are open changes no spec file: Part 2. Answers or changes: update the spec
    and spec_brief.md, show the changed sections only, ask again.
 
 ## Part 2: from "report OK" to DONE
