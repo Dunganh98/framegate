@@ -167,3 +167,15 @@ test('Bash with a phase file but no CLI: not blocked (the permission check still
   assert.strictEqual(r.code, 1);
   assert.match(r.stderr, /not found on PATH/);
 });
+
+test('user-prompt: the CLI runs for the chat, not for an agent of a run, and never blocks', () => {
+  const root = framegateRepo();
+  fakeCli(root);
+  const payload = { session_id: 's', cwd: root, hook_event_name: 'UserPromptSubmit', prompt: 'ok' };
+  let r = run('user-prompt', payload, { cwd: root, env: { FRAMEGATE_BIN: process.execPath } });
+  assert.deepStrictEqual(r, { code: 0, stdout: '', stderr: 'checked undefined' });
+  r = run('user-prompt', payload, { cwd: root, env: MISSING });
+  assert.strictEqual(r.code, 0);
+  r = run('user-prompt', payload, { cwd: root, env: { FRAMEGATE_BIN: process.execPath, ...AGENT } });
+  assert.deepStrictEqual(r, { code: 0, stdout: '', stderr: '' });
+});

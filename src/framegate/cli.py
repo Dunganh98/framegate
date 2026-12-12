@@ -153,7 +153,7 @@ commands:
                           sandbox cut before the commit and scored with the commit's own
                           tests (docs/replay.md; --template prints an empty file)
   protocol               the chat run protocol the plugin skills follow (printed)
-  hook pre-tool-use|stop  Claude Code hooks (stdin = hook JSON; exit 2 = block)
+  hook pre-tool-use|stop|user-prompt  Claude Code hooks (stdin = hook JSON; exit 2 = block)
 
 exit codes: 0 ok, 1 error, 10 human gate (tests or final), 130 interrupted (Ctrl+C /
   SIGTERM; run again to resume)
@@ -332,17 +332,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     add_replay(sub)
     p = sub.add_parser("hook")
-    p.add_argument("event", choices=["pre-tool-use", "stop"])
+    p.add_argument("event", choices=["pre-tool-use", "stop", "user-prompt"])
     return ap
 
 
 def run_hook(event: str) -> int:
-    data = sys.stdin.read()
-    if event == "pre-tool-use":
-        from framegate.hooks.protect_paths import evaluate
-    else:
-        from framegate.hooks.require_green import evaluate
-    code, message = evaluate(data)
+    name = {"pre-tool-use": "hooks.protect_paths", "stop": "hooks.require_green"}.get(event, "seen")
+    code, message = importlib.import_module(f"framegate.{name}").evaluate(sys.stdin.read())
     if message:
         print(message, file=sys.stderr)
     return code
@@ -537,8 +533,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "spec":
             return orch.spec(f, args.mode)
         if args.command == "approve-spec":
-            from framegate import preflight
+            from framegate import preflight, seen
 
+            seen.refuse_unseen(orch.cfg, f)
             code = orch.approve_spec(f, force=args.force)
             if code == 0:  # the task starts: it keeps this version until it is DONE
                 preflight.record_start(orch.cfg, f, restart=True)

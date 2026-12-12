@@ -12,6 +12,7 @@
 //   starts them with FRAMEGATE_AGENT set, which reaches this hook through Claude Code's
 //   environment. Without it (a chat session, also while a run is active) exit 0 at once, so the
 //   chat never starts a second test run next to the agent's.
+// - user-prompt (the specs as the user's message found them) is for the chat only.
 // Node is used because hook exec form needs a real executable on Windows (node.exe) and the same
 // file then runs unchanged on Linux/macOS. See docs/plugin.md.
 'use strict';
@@ -82,6 +83,7 @@ function main() {
   const shell = SHELL_TOOLS.has(data && data.tool_name);
   const agent = Boolean((process.env.FRAMEGATE_AGENT || '').trim());
   if ((event === 'stop' || shell) && !agent) return 0;
+  if (event === 'user-prompt' && agent) return 0;
   if (shell && !phaseFileExists(config)) return 0;
 
   const bin = process.env.FRAMEGATE_BIN || 'framegate';
@@ -91,6 +93,7 @@ function main() {
     windowsHide: true,
   });
 
+  if (event === 'user-prompt') return 0; // exit 2 would block the user's message
   if (r.error) {
     const missing = r.error.code === 'ENOENT';
     const what = missing
