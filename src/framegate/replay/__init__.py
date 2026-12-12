@@ -4,6 +4,7 @@ the commit, scored with the commit's own tests (docs/replay.md).
 candidates.py  the candidates file
 sandbox.py     the run folder: cut clone, hidden answer, environment, the mechanical check
 score.py       hidden tests and probes against the result, the scorecard, the results tables
+facts.py       the facts the driver gave: on a question, as an objection
 run.py         the driver agent, the caps, the scheduler, the command
 chat.py        one chat message of the driver (`framegate-replay-chat`)
 reuse.py       --reuse-setup: the setup of an earlier round

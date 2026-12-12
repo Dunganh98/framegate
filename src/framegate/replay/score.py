@@ -6,7 +6,6 @@ over all candidates."""
 from __future__ import annotations
 
 import datetime
-import json
 import pathlib
 import re
 import shutil
@@ -16,6 +15,7 @@ from typing import Any
 
 from framegate import newly_red
 from framegate.config import ConfigError, load_config
+from framegate.replay.facts import asked, facts
 from framegate.replay.sandbox import (
     KEPT,
     Layout,
@@ -49,6 +49,7 @@ DETAILS = (
     "Final rounds",
     "Redos",
     "Facts asked",
+    "Corrections",
     "Spec questions",
     "Questions",
     "Late bugs",
@@ -163,28 +164,6 @@ def flow(events: list[dict[str, Any]], slug: str) -> dict[str, int]:
         "late_bugs": len(valid) + red,
         "send_backs": back + retries,
     }
-
-
-def facts(driver: pathlib.Path) -> dict[str, Any]:
-    """The candidate's facts (facts.md) and the ones the driver gave: facts_used.json, else
-    the `fact F1 given for:` lines of its log. None: no facts, or nothing says which."""
-    try:
-        known = re.findall(r"(?m)^- (F\d+) \[", (driver / "facts.md").read_text(encoding="utf-8"))
-    except OSError:
-        return {"facts": None, "facts_used": None}
-    used: list[str] | None = None
-    try:
-        data = json.loads((driver / "facts_used.json").read_text(encoding="utf-8-sig"))
-        used = [str(x) for x in data] if isinstance(data, list) else None
-    except (OSError, ValueError):
-        pass
-    if used is None:
-        try:
-            log = (driver / "log.md").read_text(encoding="utf-8", errors="replace")
-            used = re.findall(r"fact (F\d+) given for", log)
-        except OSError:
-            pass
-    return {"facts": len(known), "facts_used": used and sorted(set(used) & set(known))}
 
 
 #: option A of a question as the spec dialogue words it (`A: ... / B: ...`, one per question)
@@ -481,15 +460,14 @@ def _cells(row: dict[str, Any]) -> list[str]:
 
 
 def _details(row: dict[str, Any]) -> list[str]:
-    used, known = row.get("facts_used"), row.get("facts")
-    asked = "-" if known is None else f"{'-' if used is None else len(used)}/{known}"
     return [
         row["name"],
         f"{row['engine_usd']:.2f}",
         f"{row['chat_usd']:.2f}",
         str(row["final_rounds"]),
         str(row["redos"]),
-        asked,
+        asked(row),
+        _n(row.get("corrections")),
         _n(row.get("spec_questions")),
         *[_n(row.get(k)) for k in FLOW],
         f"{_n(row.get('src_lines'))} / {_n(row.get('commit_src_lines'))}",
@@ -532,14 +510,15 @@ def write_results(out: pathlib.Path, rows: list[dict[str, Any]]) -> None:
         "Total USD = engine + chat + driver. Time leaves out usage-limit waits.\n"
     )
     more = (
-        "Facts asked = facts the driver gave on a question / facts of the candidate. Spec "
-        "questions = questions with options the chat asked before the spec approval. Questions "
-        "= questions the engine's agents collected for a gate. Late bugs = review findings "
-        "judged valid + failed final-gate runs. Send-backs = test-check rounds + test-review "
-        "rounds sent back + step retries. Source lines = added + removed, without tests, "
-        "documents, config, dot folders, framegate's files and format-only commits; the run's "
-        "from the task's start. Note 'nothing built' = the engine ran and the run left no "
-        "source change. `-` = no data.\n"
+        "Facts asked = facts the driver gave on a question / facts of the candidate. "
+        "Corrections = facts the driver gave as an objection to a summary, not on a "
+        "question. Spec questions = questions with options the chat asked before the "
+        "spec approval. Questions = questions the engine's agents collected for a gate. "
+        "Late bugs = review findings judged valid + failed final-gate runs. Send-backs ="
+        " test-check rounds + test-review rounds sent back + step retries. Source lines "
+        "= added + removed, without tests, documents, config, dot folders, framegate's "
+        "files and format-only commits; the run's from the task's start. Note 'nothing "
+        "built' = the engine ran and the run left no source change. `-` = no data.\n"
     )
     text = f"# Replay results\n\n{table(rows)}\n{note}\n## Details\n\n{details(rows)}\n{more}"
     (out / "results.md").write_text(text, encoding="utf-8")

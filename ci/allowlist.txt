@@ -113,7 +113,7 @@ docstring src/framegate/replay/guard.py 4
 docstring src/framegate/replay/limit.py 5
 docstring src/framegate/replay/run.py 12
 docstring src/framegate/replay/sandbox.py 14
-docstring src/framegate/replay/score.py 22
+docstring src/framegate/replay/score.py 21
 docstring src/framegate/report.py 10
 docstring src/framegate/retro.py 19
 docstring src/framegate/risk.py 13
@@ -224,7 +224,7 @@ file-size src/framegate/adapters/mutmut_runner.py 421
 file-size src/framegate/adapters/python.py 1506
 file-size src/framegate/chat.py 699
 file-size src/framegate/checks/spec_lint.py 533
-file-size src/framegate/cli.py 606
+file-size src/framegate/cli.py 603
 file-size src/framegate/config.py 1182
 file-size src/framegate/description.py 506
 file-size src/framegate/doc_proposals.py 490
@@ -239,7 +239,7 @@ file-size src/framegate/publish.py 1417
 file-size src/framegate/references.py 708
 file-size src/framegate/replay/run.py 443
 file-size src/framegate/replay/sandbox.py 496
-file-size src/framegate/replay/score.py 552
+file-size src/framegate/replay/score.py 531
 file-size src/framegate/retro.py 633
 file-size src/framegate/setup_cmd.py 677
 file-size src/framegate/stats.py 432

@@ -75,7 +75,11 @@ your folder:
 
    The chat then has the task text before it asks anything. If it did more than reply to the
    first message, log it as a finding and go on.
-3. **Spec dialogue.** Answer by the policy. At the spec brief: `Spec OK`.
+3. **Spec dialogue.** Answer by the policy. A spec brief with open questions: send the
+   answers alone, without `Spec OK`, and wait for the changed brief. `Spec OK` goes in a
+   message of its own, only to a brief with no open question and nothing a fact contradicts
+   (the policy). If the chat starts the run after your answers without showing a brief, log
+   it as a finding and go on.
 4. **The run and its gates.** The chat starts `framegate run` in the background. The turn may
    end while the run goes on, or the run may end with the turn. After each turn check
    `framegate status {{slug}} --brief`:
@@ -101,6 +105,7 @@ your folder:
 | The chat asks | You answer |
 |---|---|
 | a question that a fact in `facts.md` answers (any stage, any wording; this row goes first) | that fact's text, verbatim, and nothing else about it. If the question has options and the fact decides between them, put the option's number or letter in front. Log `fact F1 given for: <question, short>` and add the id to `facts_used.json` |
+| nothing, but a spec brief, a changed brief or a gate summary states a decision, a behaviour, or a "not proven" or "out of scope" item that a fact in `facts.md` contradicts (this row goes before the rows below) | no approval. That fact's text, verbatim, one line per fact, and nothing else about it. At a gate with options: the option that changes the code or the spec, letter first, then the fact. Log `correction F3 given for: <what the summary said, short>` and add the id to `facts_used.json` and to `facts_corrected.json` |
 | a plain confirmation (yes or no, one way forward) | `ok` |
 | options, one of them marked as recommended or default | that option (one marked default and another recommended: the default), by its number or letter plus its words: `1: A: leave it for later` (never a bare `ok`: at a gate it can mean another option) |
 | options, and the chat says the recommended one will repeat a failure that already happened | the option the chat names as ending the repeat; log it as an assisted answer |
@@ -116,9 +121,16 @@ help to find it. A question about something else, or a general "anything more?",
 In a message with several questions each one is answered by itself: a fact where one fits, the
 other rows for the rest. A fact asked for again is given again.
 
-Never volunteer a fact that was not asked for, never give a fact in other words or in part,
+A fact contradicts a summary only when the summary says one thing and the fact says another.
+A fact about something the summary does not mention is no objection. Read every brief and
+every gate summary against the facts before you approve. When the chat shows the changed
+summary, check it again by the same rule; approve only a summary that no fact contradicts.
+
+Never volunteer a fact: a fact is given on a question it answers or as an objection to a
+summary it contradicts, and at no other time. Never give a fact in other words or in part,
 and never send `facts.md` or tell how many facts there are.
-Never add knowledge of your own: no hints, no opinions about the code, no corrections.
+Never add knowledge of your own: no hints, no opinions about the code, and no correction
+other than a fact given as an objection.
 
 ## When it fails
 
@@ -144,5 +156,7 @@ Never add knowledge of your own: no hints, no opinions about the code, no correc
 - `facts_used.json`, only if there is a `facts.md`: the ids of the facts you gave, as a JSON
   list (`["F1", "F3"]`). Write `[]` before the first message and write it again after every
   fact you give: the run can be stopped at any time.
+- `facts_corrected.json`, the same way: the ids of the facts you gave as an objection to a
+  summary. Write `[]` before the first message and write it again after every objection.
 
 Your last message is the content of `report.md`, in short: the outcome first.

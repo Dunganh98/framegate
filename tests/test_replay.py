@@ -569,8 +569,7 @@ def test_a_run_without_scorecard_data_shows_dashes(tmp_path: pathlib.Path) -> No
     (lay.driver).mkdir(parents=True)
     (lay.driver / "facts.md").write_text("- F1 [a]: one\n", encoding="utf-8")
 
-    card = score.scorecard(lay)
-    cells = score._details({**scored("empty"), **card})
+    cells = score._details({**scored("empty"), **(card := score.scorecard(lay))})
 
     assert card == {
         "questions": None,
@@ -581,13 +580,14 @@ def test_a_run_without_scorecard_data_shows_dashes(tmp_path: pathlib.Path) -> No
         "red_left": None,
         "facts": 1,
         "facts_used": None,
+        "corrections": None,
         "spec_questions": None,
         "src_lines": None,
         "commit_src_lines": None,
     }
-    assert cells[5:] == ["-/1", "-", "-", "-", "-", "- / -"]
+    assert cells[5:] == ["-/1", "-", "-", "-", "-", "-", "- / -"]
     # a row of an older framegate: no scorecard keys at all
-    assert score._details(scored("old"))[5:] == ["-", "-", "-", "-", "-", "- / -"]
+    assert score._details(scored("old"))[5:] == ["-", "-", "-", "-", "-", "-", "- / -"]
     assert score._cells(scored("old"))[4:6] == ["-", "-"]
 
 
@@ -687,8 +687,8 @@ def test_results_table_and_collected_retros(tmp_path: pathlib.Path) -> None:
         line.startswith("| c | bugfix | score failed |  | - | - |  | DONE |") for line in lines
     )
     assert "score failed = the hidden tests did not run" in lines[lines.index("## Details") - 2]
-    assert "| a | 6.38 | 9.40 | 1 | 0 | 1/4 | 7 | 5 | 1 | 2 | 41 / 38 |" in lines
-    assert "| c | 6.38 | 9.40 | 1 | 0 | - | - | - | - | - | - / - |" in lines
+    assert "| a | 6.38 | 9.40 | 1 | 0 | 1/4 | - | 7 | 5 | 1 | 2 | 41 / 38 |" in lines
+    assert "| c | 6.38 | 9.40 | 1 | 0 | - | - | - | - | - | - | - / - |" in lines
     assert not any(line.startswith("| b |") for line in lines[lines.index("## Details") :])
     assert json.loads((tmp_path / "results.json").read_text("utf-8")) == rows
     assert (tmp_path / "retro-proposals.md").read_text("utf-8") == "# a\n\n1. shorter prompts\n"
