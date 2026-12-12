@@ -5,11 +5,12 @@
 ## Public interfaces
 <signatures exactly as in the stubs; every function lists the IDs it serves>
 <!-- One row per NEW or CHANGED public member: its name, signature, parameter types, default
-     values, error type / message, stored or wire format. Shape from: `task`, `code: <the
-     existing pattern it follows>`, `docs: <file>` or `asked` (the user answered).
-     `framegate spec-check` fails a row without one, and a public name of the stubs without
-     a row. -->
-| New / changed member | Shape from (task / code: <pattern> / docs: <file> / asked) |
+     values, error type / message, stored or wire format. Shape from: `task: "<the task's
+     words, copied>"`, `code: <file>:<symbol>` (the existing code it follows), `docs: <file>`,
+     `knowledge: P<n>` or `asked: S<n>` (a recorded answer). `framegate spec-check` looks
+     each one up: a row whose source does not hold is a question to the user. It fails a
+     public name of the stubs without a row. -->
+| New / changed member | Shape from (task: "<its words>" / code: <file>:<symbol> / docs: <file> / knowledge: P<n> / asked: S<n>) |
 |---|---|
 | | |
 
@@ -37,18 +38,19 @@
 ## Error handling
 <!-- One row per rule. Every row names the spec ID whose acceptance criterion tests it: a rule
      written only here gets no test (`framegate spec-check` fails on a row without an ID).
-     Source: where the error type, the message and what is allowed come from: `task`,
-     `code: <file>:<symbol>` (existing code that refuses this way), `docs: <file>` or `asked`
-     (the user answered). `framegate spec-check` fails a row without one: ask the user. -->
-| Situation | Exception / result, where raised, what callers do | Spec ID | Source (task / code: <file>:<symbol> / docs: <file> / asked) |
+     Source: where the error type, the message and what is allowed come from, in the forms
+     of "Public interfaces" (`code`: existing code that refuses this way). `framegate
+     spec-check` looks it up: a row whose source does not hold is a question to the user. -->
+| Situation | Exception / result, where raised, what callers do | Spec ID | Source (task: "<its words>" / code: <file>:<symbol> / docs: <file> / knowledge: P<n> / asked: S<n>) |
 |---|---|---|---|
 | | | | |
 
 ## Command-line surface
-<!-- Only for a feature with a command or script (else "None"): one row per option. -->
-| Option | Default | Given without a value | Bad value: message + exit code | Spec ID |
-|---|---|---|---|---|
-| | | | | |
+<!-- Only for a feature with a command or script (else "None"): one row per option. Source:
+     as in "Error handling". -->
+| Option | Default | Given without a value | Bad value: message + exit code | Spec ID | Source (task: "<its words>" / code: <file>:<symbol> / docs: <file> / knowledge: P<n> / asked: S<n>) |
+|---|---|---|---|---|---|
+| | | | | | |
 
 ## Dependencies
 <approved new dependencies, or "none">

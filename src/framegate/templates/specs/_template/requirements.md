@@ -28,10 +28,13 @@ Resolves:   <!-- optional: the deferred work this task does, e.g. D7, D9 (frameg
      Decided by: the existing method that decides the situation, and when it is checked.
      A wrong-type input: the rule by type first ("anything that is not exactly an X is
      refused"; does a subclass count?), its place in the error order, then one example per kind.
-     Every error message: in full for one input, one notation for placeholders in the spec. -->
-| ID | Situation | Expected behavior (exact: value, exception type + message pattern) | Decided by (method, when) |
-|---|---|---|---|
-| XXX-E-001 | | | |
+     Every error message: in full for one input, one notation for placeholders in the spec.
+     Source: who says the expected behavior, in the forms of design.md, "Public interfaces";
+     `framegate spec-check` looks it up, and a row whose source does not hold is a question
+     to the user. -->
+| ID | Situation | Expected behavior (exact: value, exception type + message pattern) | Decided by (method, when) | Source (task: "<its words>" / code: <file>:<symbol> / docs: <file> / knowledge: P<n> / asked: S<n>) |
+|---|---|---|---|---|
+| XXX-E-001 | | | | |
 
 ## Invariants (property-based test candidates)
 | ID | Invariant (must hold for all valid inputs) |
@@ -137,7 +140,8 @@ None.
      Once this table pins data, every E- ID and every outcome a rule names gets a row: the
      data that holds the case, or `unit-only: <which test builds the case itself>: <why>`.
      Existing tests whose fixtures or assertions change: `tests/<file>::<Class>` (or
-     `::<Class>::<test>`); `(unchanged)` after a named test that stays as it is.
+     `::<Class>::<test>`) with `(changed; source: <as in design.md, "Public interfaces">)`
+     after it, or `(unchanged)` after a named test that stays as it is.
      A new test that must go into an existing file: a line with its ID and the file,
      `XXX-R-002: in tests/<file>` (checked: the tests must touch that file). -->
 | ID | Data (seed / file / generator) | Observable that proves the situation | Measured with | Zero cases allowed |

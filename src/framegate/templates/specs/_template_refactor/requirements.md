@@ -110,7 +110,8 @@ None.
      Once this table pins data, every E- ID gets a row: the data that shows the case, or
      `unit-only: <which test builds the case itself>: <why>` (`framegate spec-check`).
      Existing tests whose fixtures or assertions change: `tests/<file>::<Class>` (or
-     `::<Class>::<test>`); `(unchanged)` after a named test that stays as it is. -->
+     `::<Class>::<test>`) with `(changed; source: <as in design.md, "Public interfaces">)`
+     after it, or `(unchanged)` after a named test that stays as it is. -->
 | ID | Data (seed / file / generator) | Observable that proves the situation | Zero cases allowed |
 |---|---|---|---|
 | XXX-R-001 | | | no |

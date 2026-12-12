@@ -166,8 +166,8 @@ whole spec (repr, str, or str in literal quotes); the tests match the whole mess
    step 1 again with it, drop the questions it settles, and ask the ones it leaves open
    again, with the new ones it raises.
    design.md, "Public interfaces": one row per new or changed public member with where its
-   shape comes from (`task`, `code: <pattern>`, `docs: <file>`, `asked` = the user
-   answered); `spec-check` fails a member without one.
+   shape comes from, in the forms the template names; `spec-check` looks each source up
+   and writes a question to the user for one that does not hold.
 3. Write requirements.md (the bug report), design.md and plan.md following the templates
    exactly: reproduction rows are R IDs (each gets a test that fails today and passes once
    fixed), must-not-change rows are I IDs (each gets a test that passes today and after).

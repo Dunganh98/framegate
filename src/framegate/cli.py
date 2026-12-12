@@ -533,9 +533,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "spec":
             return orch.spec(f, args.mode)
         if args.command == "approve-spec":
-            from framegate import preflight, seen
+            from framegate import preflight, spec_questions
 
-            seen.refuse_unseen(orch.cfg, f)
+            spec_questions.before_approval(orch.cfg, f)
             code = orch.approve_spec(f, force=args.force)
             if code == 0:  # the task starts: it keeps this version until it is DONE
                 preflight.record_start(orch.cfg, f, restart=True)
@@ -556,9 +556,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "retro":
             return orch.retro(f)
         if args.command == "note":
-            from framegate.retro import chat_note
+            from framegate import spec_questions
 
-            return chat_note(cfg, f, " ".join(args.text))
+            return spec_questions.note(cfg, f, " ".join(args.text))
         if args.command == "wake":
             from framegate.orchestrator import wake
 

@@ -38,6 +38,11 @@ WRITE_TOOLS = {"Write", "Edit", "MultiEdit", "NotebookEdit"}
 #: files the spec dialogue writes under {out}/<feature>/ (the spec gate brief; answers.md is
 #: the chat's file at the later gates, where no phase is set)
 SPEC_OUT_FILES = ("spec_brief.md", "answers.md")
+TASK_FILE = "task.md"
+TASK_WHY = (
+    'it holds the user\'s own messages, kept by framegate; a `task: "<quote>"` source is '
+    "checked against it. Words the user did not write are no task text: ask the user."
+)
 
 
 def spec_extra_allowed(cfg: Any, rel: str) -> bool:
@@ -161,6 +166,8 @@ def evaluate(stdin_text: str) -> tuple[int, str]:
         problem = write_problem(cfg, phase.partition(" ")[2].strip(), rel)
         return (2, problem) if problem else (0, "")
     allowed = cfg.write_paths(phase)
+    if rel.startswith(cfg.paths.specs.rstrip("/") + "/") and rel.endswith("/" + TASK_FILE):
+        return 2, f"[{phase}] Blocked write to {rel}: {TASK_WHY}"
     if deploy_locked(cfg, rel):
         what = (
             f"[{phase}] Blocked write to {rel}: it is a deploy / CI file (a built-in name such "

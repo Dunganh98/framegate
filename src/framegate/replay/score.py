@@ -13,7 +13,7 @@ import subprocess
 from collections.abc import Sequence
 from typing import Any
 
-from framegate import newly_red
+from framegate import knowledge, newly_red
 from framegate.config import ConfigError, load_config
 from framegate.replay.facts import asked, facts
 from framegate.replay.sandbox import (
@@ -166,42 +166,18 @@ def flow(events: list[dict[str, Any]], slug: str) -> dict[str, int]:
     }
 
 
-#: option A of a question as the spec dialogue words it (`A: ... / B: ...`, one per question)
-_OPTION_A = re.compile(r"(?m)^[\s>*-]*\**A\**\s*[:)]\**\s")
+_SPEC_ID = re.compile(r"^S\d+$")
 
 
 def spec_questions(lay: Layout) -> dict[str, int | None]:
-    """Questions the chat asked in the spec dialogue: the option-A lines of its answers in
-    the task session (every session after the first, the setup's) up to the spec approval.
-    None: no turn of a task session."""
+    """Questions on the spec that framegate recorded for the task: its own (one per
+    decision without a source that holds) and the chat's answered ones. None: no record."""
     try:
-        events = read_events(load_config(lay.sandbox))
+        rows = knowledge.read(load_config(lay.sandbox), lay.name)
     except (ConfigError, StateError, OSError):
-        events = []
-    stamps = [
-        str(e.get("ts"))
-        for e in events
-        if e.get("feature") == lay.name and e.get("kind") == "spec_approved"
-    ]
-    try:
-        approved = datetime.datetime.fromisoformat(stamps[0]).timestamp() if stamps else None
-    except ValueError:
-        approved = None
-    # with a reused setup the first session is the task's already
-    reused = read_json(lay.run / "run.json").get("setup_reused")
-    setup: str | None = "" if reused else None
-    count = None
-    for path in sorted(lay.driver.glob("turn-*.json")):
-        try:
-            turn = read_json(path)
-            late = approved is not None and path.stat().st_mtime > approved
-        except (ValueError, OSError):
-            continue
-        session = str(turn.get("session_id") or "")
-        setup = session if setup is None else setup
-        if session != setup and not late:
-            count = (count or 0) + len(_OPTION_A.findall(str(turn.get("result") or "")))
-    return {"spec_questions": count}
+        rows = []
+    found = {r.id for r in rows if _SPEC_ID.match(r.id)}
+    return {"spec_questions": len(found) if rows else None}
 
 
 def is_source(path: str) -> bool:
@@ -512,8 +488,9 @@ def write_results(out: pathlib.Path, rows: list[dict[str, Any]]) -> None:
     more = (
         "Facts asked = facts the driver gave on a question / facts of the candidate. "
         "Corrections = facts the driver gave as an objection to a summary, not on a "
-        "question. Spec questions = questions with options the chat asked before the "
-        "spec approval. Questions = questions the engine's agents collected for a gate. "
+        "question. Spec questions = questions on the spec that framegate recorded "
+        "(its own and the chat's answered ones). Questions = questions the engine's "
+        "agents collected for a gate. "
         "Late bugs = review findings judged valid + failed final-gate runs. Send-backs ="
         " test-check rounds + test-review rounds sent back + step retries. Source lines "
         "= added + removed, without tests, documents, config, dot folders, framegate's "

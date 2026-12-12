@@ -531,37 +531,23 @@ def test_the_note_names_another_mode_and_an_approval_with_failed_checks() -> Non
     assert score._cells(scored("a", src_lines=3))[-1] == ""
 
 
-def test_spec_questions_are_the_options_asked_before_the_spec_approval(
-    tmp_path: pathlib.Path,
-) -> None:
+def test_spec_questions_are_the_recorded_ones(tmp_path: pathlib.Path) -> None:
     lay = Layout(tmp_path, "f")
-    lay.driver.mkdir(parents=True)
-    asked = (
-        "1. Empty?\n   A: refused (default) / B: stored\n2. Order?\n   - **A:** kept\n   - B: no"
-    )
-    turns = [
-        ("setup", "1. Commit?\n   A: yes (default) / B: no"),
-        ("task", asked),
-        ("task", "**Task** - as approved. A: nothing here"),
-        ("task", "1. Parked step?\n   A: leave it (default) / B: redo"),
-    ]
-    for n, (session, result) in enumerate(turns, 1):
-        write_json(lay.driver / f"turn-{n:02d}.json", {"session_id": session, "result": result})
+    assert score.spec_questions(lay) == {"spec_questions": None}
 
-    assert score.spec_questions(lay) == {"spec_questions": 3}  # no approval yet: every task turn
-    assert score.spec_questions(Layout(tmp_path, "none")) == {"spec_questions": None}
-
-    # approved after the third turn: the gate's question does not count
-    (lay.sandbox / "out").mkdir(parents=True)
+    (lay.sandbox / "out" / "f").mkdir(parents=True)
     (lay.sandbox / "framegate.toml").write_text("", encoding="utf-8")
-    stamp = datetime.datetime(2026, 11, 16, 10, 0, 0)
-    for n, minutes in enumerate((-30, -20, -10, 10), 1):
-        at = (stamp + datetime.timedelta(minutes=minutes)).timestamp()
-        os.utime(lay.driver / f"turn-{n:02d}.json", (at, at))
-    line = json.dumps({**event("spec_approved"), "ts": stamp.isoformat()})
-    (lay.sandbox / "out" / "events.jsonl").write_text(line + "\n", encoding="utf-8")
+    rows = [
+        {"kind": "spec question", "subjects": [], "id": "S1"},
+        {"kind": "spec question", "subjects": [], "id": "S2"},
+        {"kind": "answer", "subjects": [], "id": "S2"},
+        {"kind": "answer", "subjects": [], "id": "S3"},  # a question of the chat's own
+        {"kind": "answer", "subjects": [], "id": "A1.1"},  # a gate answer
+    ]
+    text = "".join(json.dumps(r) + "\n" for r in rows)
+    (lay.sandbox / "out" / "f" / "knowledge.jsonl").write_text(text, encoding="utf-8")
 
-    assert score.spec_questions(lay) == {"spec_questions": 2}
+    assert score.spec_questions(lay) == {"spec_questions": 3}
 
 
 def test_a_run_without_scorecard_data_shows_dashes(tmp_path: pathlib.Path) -> None:

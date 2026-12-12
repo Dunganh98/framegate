@@ -10,8 +10,9 @@ Resolves:   <!-- optional: the deferred work this task does, e.g. D7, D9 (frameg
 ## Reproduction
 <!-- One row per way the bug shows. Given / when: the exact input (seed, file, command, steps).
      Observed now: the wrong result, copied from a run of today's code. Expected: the right
-     result and where it follows from (the task, a spec, a rule in the code; a doc alone is no
-     source). Measured with: the command and date that produced "Observed now".
+     result. Source: where it follows from, in the forms of design.md, "Public interfaces"
+     (`framegate spec-check` looks it up: a row whose source does not hold is a question to
+     the user). Measured with: the command and date that produced "Observed now".
      Each row gets a test that FAILS on today's code for this reason and passes once fixed.
      A check function or helper a row names: its name and module. Every error message: in
      full for one concrete input, with one notation for placeholders in the whole spec.
@@ -19,9 +20,9 @@ Resolves:   <!-- optional: the deferred work this task does, e.g. D7, D9 (frameg
      (`framegate spec-check` fails such a row).
      A fix that widens what an input may be (a new type, a new range): list every place the
      code uses that input; the tests reach each one with the new kind. -->
-| ID | Given / when (exact input) | Observed now (wrong) | Expected (right, and why) | Measured with |
-|---|---|---|---|---|
-| XXX-R-001 | | | | |
+| ID | Given / when (exact input) | Observed now (wrong) | Expected (right) | Source (task: "<its words>" / code: <file>:<symbol> / docs: <file> / knowledge: P<n> / asked: S<n>) | Measured with |
+|---|---|---|---|---|---|
+| XXX-R-001 | | | | | |
 
 ## Must not change
 <!-- Behavior next to the bug that a fix could break: the neighbouring cases, the other callers
@@ -69,7 +70,8 @@ Resolves:   <!-- optional: the deferred work this task does, e.g. D7, D9 (frameg
      Once this table pins data, every E- ID gets a row: the data that shows the case, or
      `unit-only: <which test builds the case itself>: <why>` (`framegate spec-check`).
      Existing tests whose fixtures or assertions change: `tests/<file>::<Class>` (or
-     `::<Class>::<test>`); `(unchanged)` after a named test that stays as it is. -->
+     `::<Class>::<test>`) with `(changed; source: <as in design.md, "Public interfaces">)`
+     after it, or `(unchanged)` after a named test that stays as it is. -->
 | ID | Data (seed / file / generator) | Observable that proves the situation | Zero cases allowed |
 |---|---|---|---|
 | XXX-R-001 | | | no |

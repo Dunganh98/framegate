@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 
+from framegate import said
 from framegate.checks.spec_lint import (
     _NONE_ROW,
     _QUOTED,
@@ -95,7 +96,7 @@ def _part(brief: str, start: re.Pattern[str]) -> str:
 def _said(cfg: Config, feature: str, brief: str) -> str:
     events = read_events(cfg, feature)
     notes = [str(e.get("text") or "") for e in events if e.get("kind") == "chat_note"]
-    return "\n".join([*notes, _part(brief, _QUESTIONS)])
+    return "\n".join([*notes, _part(brief, _QUESTIONS), said.task_text(cfg, feature)])
 
 
 def _names(code: str) -> set[str]:
@@ -184,4 +185,10 @@ def unsourced_outcome_problems(cfg: Config, feature: str) -> list[str]:
 
 
 def problems(cfg: Config, feature: str) -> list[str]:
-    return [*claimed_name_problems(cfg, feature), *unsourced_outcome_problems(cfg, feature)]
+    from framegate import spec_questions
+
+    return [
+        *claimed_name_problems(cfg, feature),
+        *unsourced_outcome_problems(cfg, feature),
+        *spec_questions.problems(cfg, feature),
+    ]

@@ -30,7 +30,7 @@ def _ids_in(folder: pathlib.Path, id_re: re.Pattern[str]) -> set[str]:
     if not folder.is_dir():
         return ids
     for p in folder.rglob("*.md"):
-        if not any(part.startswith("_template") for part in p.parts):
+        if p.name != "task.md" and not any(part.startswith("_template") for part in p.parts):
             ids |= set(id_re.findall(p.read_text(encoding="utf-8")))
     return ids
 

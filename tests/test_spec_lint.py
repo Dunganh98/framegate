@@ -126,7 +126,9 @@ def test_approve_spec_refuses_until_fixed_or_forced(demo_repo: DemoRepo, capsys)
     before = design.read_text(encoding="utf-8")
     design.write_text(DESIGN, encoding="utf-8")
     assert r.af("spec-check", "demo") == 1
-    assert "Spec check: 3 problem(s)" in capsys.readouterr().out
+    # three faults and the questions on the rules without a source; an approval takes the
+    # questions' defaults and is left with the faults
+    assert "Spec check: 9 problem(s)" in capsys.readouterr().out
     assert r.af("approve-spec", "demo") == 1
     err = capsys.readouterr()
     assert "Spec check: 3 problem(s); fix the spec" in err.out + err.err
@@ -298,15 +300,9 @@ def test_a_public_member_says_where_its_shape_comes_from(demo_repo: DemoRepo) ->
         design.write_text(text.format(source=source), encoding="utf-8")
         return spec_lint.interface_source_problems(cfg, "demo", adapter)
 
-    for ok in ("task", "`asked`", "asked (question 2)", "docs: docs/api.md", "code: like `sub`"):
-        assert found(ok) == [], ok
-    for bad in ("", "decided", "sensible default", "code", "docs:"):
-        (problem,) = found(bad)
-        assert problem.startswith(
-            'design.md, Public interfaces, "`add(a: int, b: int = 0) -> int`": no source'
-        ), bad
-        assert "a question to the user first" in problem
-    assert r.af("spec-check", "demo") == 1
+    # whether a row's source holds is a question to the user (tests/test_spec_claims.py)
+    for source in ("task", "", "decided"):
+        assert found(source) == [], source
     # a public name of the stubs without a row; a private one needs none
     stub = r.root / "src/demo/__init__.py"
     stub.write_text(
@@ -351,17 +347,6 @@ ROWS = """\
 |---|---|---|
 | DEMO-E-004 | unit-only: no test: left open | none |
 """
-SOURCES = """\
-## Error handling
-| Situation | Exception / result | Spec ID | Source (task / code: <file>:<symbol> / docs: <file> / asked) |
-|---|---|---|---|
-| a bool | `TypeError` | DEMO-E-001 | task |
-| a float | `TypeError` | DEMO-E-001 | `code: src/demo/__init__.py:add` |
-| a str | `TypeError` | DEMO-E-001 | docs: docs/api.md |
-| a list | `TypeError` | DEMO-E-001 | asked |
-| a dict | `ValueError("no dicts")` | DEMO-E-001 | |
-| a set | `ValueError` | DEMO-E-001 | code: as the others |
-"""  # noqa: E501
 
 
 def test_an_id_on_an_untested_case_and_two_tests_on_a_line_are_refused(
@@ -382,22 +367,3 @@ def test_an_id_on_an_untested_case_and_two_tests_on_a_line_are_refused(
     assert "a test named without its file" in named[0]
     assert "more than one existing test on a line" in named[1]
     assert set(untested + named) <= set(spec_lint.problems(cfg, "demo"))
-
-
-def test_a_refusal_needs_a_source(demo_repo: DemoRepo) -> None:
-    r = demo_repo
-    cfg = load_config(r.root)
-    (r.root / "specs/demo/design.md").write_text(SOURCES, encoding="utf-8")
-    found = spec_rows.refusal_source_problems(cfg, "demo")
-    assert len(found) == 2 and found == spec_lint.problems(cfg, "demo"), found
-    assert found[0].startswith('design.md, Error handling, "a dict": no source for this refusal')
-    assert found[0].endswith("is a question to the user first")
-    assert '"a set": no source for this refusal ("code: as the others")' in found[1]
-    (r.root / "specs/demo/design.md").write_text(DESIGN, encoding="utf-8")
-    assert spec_rows.refusal_source_problems(cfg, "demo") == []  # no column: an older spec
-    for mode in ("_template", "_template_bugfix", "_template_refactor"):
-        text = package_text("templates", "specs", mode, "design.md")
-        (r.root / "specs/demo/design.md").write_text(text, encoding="utf-8")
-        assert spec_rows.refusal_source_problems(cfg, "demo") == []
-        errors = [t for t in spec_lint.tables(text) if t.section == "Error handling"]
-        assert errors and errors[0].column("source") == 3

@@ -17,10 +17,10 @@ They read the spec templates' tables; a spec whose table lacks the column is not
   source file that holds one of the frame check's forbidden patterns (suppressions, skips).
   Seen live (a port): a suppression comment written into a stub during the spec
   dialogue surfaced only at a step gate, where nobody could fix it.
-- "Shape from" column (design.md: Public interfaces): every new or changed public member
-  says where its shape comes from; see interface_source_problems.
-- An ID on an untested case, two tests on a line of "Test data and fixtures", a refusal
-  without a source (design.md: Error handling): checks/spec_rows.py.
+- "Shape from" column (design.md: Public interfaces): every public name of the stubs has a
+  row; see interface_source_problems. Whether a source holds: checks/spec_claims.py.
+- An ID on an untested case, two tests on a line of "Test data and fixtures":
+  checks/spec_rows.py.
 - "Suspected causes" (a bug report): every cause names the row whose test reaches it, or why
   it is ruled out; see checks/suspected_causes.py.
 """
@@ -430,7 +430,6 @@ def stub_marker_problems(adapter: LanguageAdapter) -> list[str]:
 
 
 #: a "Shape from" cell: the task, an existing pattern in the code, a doc, or the user's answer
-_SHAPE_SOURCE = re.compile(r"^[`*\s]*(?:(task|asked)\b|(?:code|docs)\b[`*\s]*:\s*\S)", re.I)
 _NONE_ROW = re.compile(r"^[`*\s]*none\b", re.I)
 #: a public definition in a stub line (name in group 1 or 2); `_name` is not public
 _PUBLIC_DEF = re.compile(
@@ -443,10 +442,8 @@ _PUBLIC_DEF = re.compile(
 def interface_source_problems(
     cfg: Config, feature: str, adapter: LanguageAdapter | None = None
 ) -> list[str]:
-    """design.md, "Public interfaces": a new or changed public member whose "Shape from" cell
-    is not `task`, `code: <pattern>`, `docs: <file>` or `asked`, and (with the adapter) a
-    public name the stubs add that no row names. Seen live: a spec dialogue chose a default
-    value and a signature itself where the owner had decided another; nobody was asked."""
+    """design.md, "Public interfaces" (with the adapter): a public name the stubs add that
+    no row names. Whether a row's source holds: checks/spec_claims.py."""
     table = next(
         (
             t
@@ -459,22 +456,13 @@ def interface_source_problems(
     if table is None:
         return []  # written from an older template
     col = table.column("shape from")
-    how = (
-        "Write `task`, `code: <the existing pattern it follows>`, `docs: <file>` or `asked` "
-        "(the user answered); a shape none of them gives is a question to the user first"
-    )
-    problems, named = [], ""
+    problems: list[str] = []
+    named = ""
     for row in table.rows:
         member = next((c for i, c in enumerate(row) if i != col and c), "")
         if not member or _NONE_ROW.match(member):
             continue
         named += " " + member
-        cell = _cell(row, col)
-        if not _SHAPE_SOURCE.match(cell):
-            problems.append(
-                f'design.md, Public interfaces, "{_clip(member)}": no source for its shape '
-                f'("{_clip(cell, 30)}"). {how}'
-            )
     if adapter is None:
         return problems
     from framegate import references
@@ -494,7 +482,7 @@ def interface_source_problems(
             missing.setdefault(name, f"{path}:{num}")
     return problems + [
         f"design.md, Public interfaces: the stubs add `{name}` ({where}) and no row names it. "
-        f"Add a row with where its shape comes from. {how}"
+        "Add a row with where its shape comes from."
         for name, where in missing.items()
     ]
 

@@ -26,10 +26,11 @@ Feature code: DEMO
 | DEMO-R-001 | add() returns the sum of two ints | given 2, 3 when add then 5 |
 
 ## Edge cases
-| ID | Situation | Expected behavior |
-|---|---|---|
-| DEMO-E-001 | a non-int argument | raises TypeError matching "ints only" |
+| ID | Situation | Expected behavior | Source |
+|---|---|---|---|
+| DEMO-E-001 | a non-int argument | raises TypeError matching "ints only" | task: "ints only" |
 """
+TASK = 'Sum two ints. Anything else is refused with "ints only".\n'
 
 DESIGN = (
     "# Demo — Design\n\n## Public interfaces\nadd(a: int, b: int) -> int (DEMO-R-001, DEMO-E-001)\n"
@@ -273,6 +274,7 @@ def demo_repo(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> DemoRe
     (spec / "requirements.md").write_text(REQUIREMENTS, encoding="utf-8")
     (spec / "design.md").write_text(DESIGN, encoding="utf-8")
     (spec / "plan.md").write_text(PLAN, encoding="utf-8")
+    (spec / "task.md").write_text(TASK, encoding="utf-8")
     (root / "src" / "demo" / "__init__.py").write_text(STUB, encoding="utf-8")
     return repo
 
