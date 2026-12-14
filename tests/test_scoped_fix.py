@@ -73,3 +73,40 @@ def test_a_lint_fix_that_rewrites_an_old_line_is_dropped(tmp_path: pathlib.Path)
     assert scoped_fix.after_lint(tmp_path, before, lines) == {"a.py": 1}
     assert (tmp_path / "a.py").read_bytes() == old["a.py"] and before["a.py"] == old["a.py"]
     assert before["b.py"] == b"y = 1\nw = 0\nz = 2\n" and lines == {"a.py": {3}, "b.py": {2, 3}}
+
+
+def test_the_linters_safe_fixes_reach_the_tasks_lines_of_a_file_with_old_findings(
+    demo_repo: DemoRepo,
+) -> None:
+    r = demo_repo
+    src = r.root / REL
+    src.write_text(src.read_text(encoding="utf-8") + '\nOLD = f"a"\n', "utf-8")
+    git(r.root, "add", "src")
+    git(r.root, "commit", "-qm", "a finding from before the task")
+    assert r.af("approve-spec", "demo") == 0
+    adapter = get_adapter(load_config(r.root))
+    src.write_text(src.read_text(encoding="utf-8") + 'NEW = f"b"\n', "utf-8")
+    adapter.format_fix("spec-approved/demo")
+    text = src.read_text(encoding="utf-8")
+    assert 'OLD = f"a"' in text and 'NEW = "b"' in text
+    assert adapter.format_left == {REL: 1}
+
+
+def test_a_fix_on_a_task_line_brings_its_import_and_leaves_the_other_findings() -> None:
+    text = "from datetime import datetime, timezone\nA = timezone.utc\nB = timezone.utc\n"
+    at = lambda row, col: {"row": row, "column": col}  # noqa: E731
+    imp = {
+        "content": "from datetime import datetime, timezone, UTC",
+        "location": at(1, 1),
+        "end_location": at(1, 40),
+    }
+
+    def finding(row: int, how: str = "safe") -> dict[str, object]:
+        use = {"content": "UTC", "location": at(row, 5), "end_location": at(row, 17)}
+        return {"location": at(row, 5), "fix": {"applicability": how, "edits": [imp, use]}}
+
+    fixed = "from datetime import datetime, timezone, UTC\nA = timezone.utc\nB = UTC\n"
+    assert scoped_fix.safe_fixes(text, [finding(2), finding(3)], {3}) == fixed
+    assert scoped_fix.safe_fixes(text, [finding(3, "unsafe"), {"location": at(3, 1)}], {3}) == text
+    both = scoped_fix.safe_fixes(text, [finding(2), finding(3)], {2, 3})
+    assert both.count("UTC") == 3 and "timezone.utc" not in both

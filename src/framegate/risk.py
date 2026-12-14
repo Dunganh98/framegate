@@ -264,6 +264,9 @@ def assess(
     mutation_off = (cfg.mutation_tool or "").lower() == "none"
     if mutation_off:
         facts["mutation_off"] = True
+        if last and not any(n.startswith("mutation score") for n in results):
+            # the gates leave the check out: still a skipped check (allow_skipped_checks)
+            results["mutation score"] = "SKIPPED: off ([gates] mutation_tool)"
     for prefix, name in MEASURED.items():
         if mutation_off and name == "mutation score":
             continue  # the project's decision (setup), not a gap of this feature

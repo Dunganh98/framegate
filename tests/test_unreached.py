@@ -6,10 +6,12 @@ from __future__ import annotations
 
 import pathlib
 
+import pytest
+
 from conftest import git, init_git
 from framegate.adapters import csharp
 from framegate.adapters.base import TestAssertions, cobertura_hits, cobertura_without
-from framegate.checks import unreached
+from framegate.checks import baseline, unreached
 from framegate.gates import gate_report
 from test_checks import adapter_for, write
 
@@ -201,3 +203,20 @@ def test_the_tests_phase_judges_the_tests_that_pass_before_the_code(
     assert "test_red_stops" not in res.output  # a red test says nothing about its later lines
     write(root, "src/pkg/a.py", SRC.replace('"paid"', '"cancelled"'))
     assert unreached.before_code(a, "f").status == "PASS"
+
+
+def test_the_tests_phase_reuses_the_run_of_the_check_before_it(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = repo(tmp_path)
+    write(root, "specs/f/requirements.md", "Mode: refactor\nFT-R-001\n")
+    a = adapter_for(root, {"gates": GATES, "protected": {"paths": []}})
+    own = type(a).test_line_run
+    runs: list[int] = []
+    monkeypatch.setattr(type(a), "test_line_run", lambda *x: runs.append(1) or own(*x))
+    assert baseline.check(a, "f").status == "PASS"
+    res = unreached.before_code(a, "f")
+    assert res.status == "FAIL" and res.summary == "1 assertion(s) never ran", res.output
+    assert not runs
+    write(root, "src/pkg/a.py", SRC.replace('"paid"', '"cancelled"'))  # another tree
+    assert unreached.before_code(a, "f").status == "PASS" and runs == [1]

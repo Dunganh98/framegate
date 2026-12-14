@@ -1,16 +1,18 @@
 from __future__ import annotations
 
 import dataclasses
+import functools
 import hashlib
 import json
 import pathlib
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from typing import Any
 
-from framegate import pycheck
+from framegate import pycheck, suite_run
 from framegate.adapters.base import Check, CheckResult, LanguageAdapter
 from framegate.checks import frame_diff
 from framegate.checks.existing_members import base_ref
+from framegate.config import CONFIG_FILE
 from framegate.state import GitError, git
 
 FILE = "passed_code.json"
@@ -91,6 +93,70 @@ def once(run: Callable[..., CheckResult]) -> Callable[..., CheckResult]:
         )
 
     return wrapped
+
+
+TREE_FILE = "passed_tree.json"
+UNCHANGED = "unchanged since {gate}: not run again"
+
+
+def tree_stamp(adapter: LanguageAdapter, feature: str) -> str:
+    """What a check of the whole tree depends on: its content (suite_run.tree_key), the
+    specs, framegate.toml, the approval markers and the tools. "" = not known."""
+    cfg = adapter.cfg
+    tree = suite_run.tree_key(cfg)
+    if not tree:
+        return ""
+    h = hashlib.sha256(f"{tree}\0{adapter.env_stamp()}\0".encode())
+    for tag in (frame_diff.approved_tag(feature), f"spec-approved/{feature}"):
+        try:
+            h.update(git(cfg, "rev-parse", "--verify", "-q", tag).encode())
+        except GitError:
+            h.update(b"\0")
+    specs = cfg.root / cfg.paths.specs
+    for path in [cfg.root / CONFIG_FILE, *sorted(specs.rglob("*"))]:
+        if path.is_file():
+            h.update(path.relative_to(cfg.root).as_posix().encode() + b"\0" + path.read_bytes())
+    return h.hexdigest()
+
+
+def same_tree(
+    adapter: LanguageAdapter,
+    feature: str,
+    gate: str,
+    reuse: bool,
+    checks: list[Check],
+    names: Collection[str],
+) -> list[Check]:
+    """The `names` checks record the tree they passed on (in `gate`); with `reuse`, one that
+    passed on the tree as it is now is not run again."""
+    path = adapter.cfg.feature_out(feature) / TREE_FILE
+    stamps: list[str] = []
+
+    def run(check: Check) -> CheckResult:
+        if not stamps:  # once per gate: no check changes the tree
+            try:
+                stamps.append(tree_stamp(adapter, feature))
+            except (GitError, OSError):
+                stamps.append("")
+        try:
+            passed = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            passed = {}
+        last = passed.get(check.name) or {}
+        if reuse and stamps[0] and last.get("key") == stamps[0]:
+            text = UNCHANGED.format(gate=last.get("gate"))
+            return CheckResult("PASS", text, summary=text)
+        res = check.run()
+        if stamps[0] and res.status == "PASS":
+            path.parent.mkdir(parents=True, exist_ok=True)
+            passed[check.name] = {"key": stamps[0], "gate": gate}
+            path.write_text(json.dumps(passed), encoding="utf-8")
+        return res
+
+    return [
+        dataclasses.replace(c, run=functools.partial(run, c)) if c.name in names else c
+        for c in checks
+    ]
 
 
 def no_code(adapter: LanguageAdapter, base: str, check: Check) -> Check:

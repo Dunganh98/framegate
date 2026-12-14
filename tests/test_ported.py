@@ -588,10 +588,46 @@ def test_red_check_accepts_exactly_the_listed_tests(demo_repo: DemoRepo) -> None
     assert res.status == "FAIL"
     assert "LISTED AS GREEN BY DESIGN BUT RED" in res.output
     assert "test_add_returns_sum" in res.output.split("LISTED AS GREEN BY DESIGN BUT RED")[1]
-    assert (
-        "ONLY TESTS THAT PASS BY DESIGN PROVE DEMO-E-001 (tests/test_demo.py::test_scan_too, "
-        "tests/test_demo.py::test_scan): add a test for it that fails against the stubs"
-    ) in res.output
+    note = (
+        "NOTE: only tests that pass by design prove DEMO-E-001 (tests/test_demo.py::test_scan_too, "
+        "tests/test_demo.py::test_scan): nothing fails while it is not built"
+    )
+    assert note in res.output
+    # that alone sends nothing back
+    tests.write_text(tests.read_text(encoding="utf-8").replace(SCAN, ""), encoding="utf-8")
+    use(r, green + "- test_scan_too: a scan\n")
+    res = red_stubs.check(adapter, "demo")
+    assert res.status == "PASS" and note.replace(", tests/test_demo.py::test_scan)", ")") in (
+        res.output
+    ), res.output
+
+
+def test_a_test_the_spec_keeps_may_pass_against_the_stubs(demo_repo: DemoRepo) -> None:
+    r = demo_repo
+    adapter = get_adapter(load_config(r.root))
+    keep = '\n\n@pytest.mark.req("DEMO-I-001")\nclass TestKept:\n    def test_name(self) -> None:\n'
+    keep += '        assert add.__name__ == "add"\n'
+    (r.root / "tests" / "test_demo.py").write_text(TESTS + keep, "utf-8")
+    use(r, "\n## Must not change\nDEMO-R-001 stays.\n\n| DEMO-I-001 | the name |\n")
+    res = red_stubs.check(adapter, "demo")
+    assert res.status == "FAIL" and "TestKept" not in res.output.split("PASSES AGAINST STUB")[1]
+    assert "PASSES AGAINST STUB (weak or wrong test): tests.test_demo::test_reference_c" in (
+        res.output
+    )
+    assert "passes by design (the spec's 'Must not change'): " in res.output
+    use(
+        r,
+        "\n## Test data and fixtures\nExisting tests:\n"
+        "- `tests/test_demo.py::test_reference_constant` (unchanged: the name stays)\n"
+        "- `tests/test_demo.py::test_add_returns_sum` (unchanged)\n"
+        "\n## Must not change\n- DEMO-I-001: the name\n",
+    )
+    res = red_stubs.check(adapter, "demo")
+    assert res.status == "PASS", res.output
+    assert "passes by design (the spec says (unchanged)): tests.test_demo::test_reference" in (
+        res.output
+    )
+    assert "LISTED AS GREEN" not in res.output and "which is not among" not in res.output
 
 
 def test_a_spec_id_in_the_green_list_stands_for_its_tagged_tests(demo_repo: DemoRepo) -> None:
@@ -602,7 +638,7 @@ def test_a_spec_id_in_the_green_list_stands_for_its_tagged_tests(demo_repo: Demo
     keep += '        assert add.__name__ == "add"\n'
     tests = r.root / "tests" / "test_demo.py"
     tests.write_text(TESTS.split('@pytest.mark.req("DEMO-R-001")\ndef test_ref')[0] + keep, "utf-8")
-    use(r, "\n## Must not change\n| DEMO-I-001 | the name |\n\n## Green against stubs\n")
+    use(r, "\n## Invariants\n| DEMO-I-001 | the name |\n\n## Green against stubs\n")
     assert "PASSES AGAINST STUB (weak or wrong test): " in red_stubs.check(adapter, "demo").output
     use(r, "\n## Green against stubs\n- DEMO-I-001: holds today\n- DEMO-I-009: no test\n")
     res = red_stubs.check(adapter, "demo")

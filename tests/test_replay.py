@@ -192,7 +192,8 @@ def test_reuse_setup_brings_the_setup_commit_and_nothing_a_run_wrote(
     assert reuse.apply(new, tmp_path / "none") == f"no run of it in {tmp_path / 'none'}"
     assert reuse.apply(new, old.out) == "that run has no setup commit on the same parent"
 
-    for path, text in (("framegate.toml", "[project]\n"), ("specs/_template/plan.md", "plan\n")):
+    setup = {"framegate.toml": "[project]\n", "specs/_template/plan.md": "plan\n"}
+    for path, text in (setup | {".gitignore": "out/\n"}).items():
         (old.sandbox / path).parent.mkdir(parents=True, exist_ok=True)
         (old.sandbox / path).write_text(text, encoding="utf-8")
     git(old.sandbox, "add", "-A")
@@ -202,6 +203,9 @@ def test_reuse_setup_brings_the_setup_commit_and_nothing_a_run_wrote(
     (old.sandbox / "framegate.toml").write_text("[project]\n# later\n", encoding="utf-8")
     git(old.sandbox, "add", "-A")
     git(old.sandbox, "commit", "-q", "-m", "sub: spec approved")
+    (old.sandbox / "out").mkdir(exist_ok=True)
+    (old.sandbox / "out" / "known_red.json").write_text('{"entries": ["t::a"]}', encoding="utf-8")
+    (old.sandbox / "out" / "suite_run.json").write_text("{}", encoding="utf-8")
 
     (new.driver / "setup.txt").write_text("/framegate:setup mutation off\n", encoding="utf-8")
     assert reuse.apply(new, old.out) == "the setup text differs from that run's"
@@ -213,6 +217,9 @@ def test_reuse_setup_brings_the_setup_commit_and_nothing_a_run_wrote(
     assert (new.sandbox / "framegate.toml").read_text(encoding="utf-8") == "[project]\n"
     assert (new.sandbox / "specs" / "_template" / "plan.md").is_file()
     assert not (new.sandbox / "specs" / "sub").exists()
+    carried = sorted(p.name for p in (new.sandbox / "out").iterdir())
+    assert carried == ["known_red.json"]  # the listed tests that fail here stay deselected
+    assert read_json(new.sandbox / "out" / "known_red.json") == {"entries": ["t::a"]}
     assert read_json(new.run / "run.json")[reuse.KEY] == str(old.out)
     text = run.instructions(new, c, run.Caps(), repo["root"])
     assert "The setup is done already" in text and "{{" not in text

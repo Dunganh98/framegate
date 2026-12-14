@@ -759,7 +759,7 @@ def test_gate_runner_final_scope_and_skips(framed: pathlib.Path) -> None:
     )
     ok, report = run_gates(a, "f", "final")
     assert "[PASS] lint" in report
-    assert "[SKIPPED] mutation score" in report and "disabled" in report
+    assert "mutation score" not in report and "- mutation: off ([gates] mutation_tool)" in report
     assert "[FAIL] traceability" in report  # FT-R-001 has no tagged test
     assert not ok
     _, report = run_gates(a, "f", "final", skip_mutation=True)

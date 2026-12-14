@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 
 from framegate.adapters.base import CheckResult, LanguageAdapter, TestCase
-from framegate.checks import red_stubs
+from framegate.checks import red_stubs, unreached
 from framegate.specs import feature_ids, feature_mode
 from framegate.state import GitError, git, tag_exists
 
@@ -39,7 +39,9 @@ def _run(
     adapter: LanguageAdapter, feature: str, ids: list[str], report: str
 ) -> tuple[list[TestCase] | None, str, list[str]]:
     """(the cases the verdict covers, the output's tail, notes: red_stubs.own_cases)."""
-    run = adapter.red_stub_run(ids, adapter.cfg.feature_out(feature) / report)
+    lines = unreached.lines_report(adapter.cfg, feature, report)
+    path = adapter.cfg.feature_out(feature) / report
+    run = adapter.red_stub_run(ids, path, lines) if lines else adapter.red_stub_run(ids, path)
     tail = "\n".join(run.output.splitlines()[-20:])
     if run.cases is None:
         return None, tail, []
@@ -174,6 +176,7 @@ def check(adapter: LanguageAdapter, feature: str) -> CheckResult:
     ids = sorted(feature_ids(cfg, feature))
     if not ids:
         return CheckResult("FAIL", f"No spec IDs found in {cfg.paths.specs}/{feature}/")
+    unreached.share_runs(cfg, feature)
     return bugfix(adapter, feature, ids) if mode == "bugfix" else refactor(adapter, feature, ids)
 
 

@@ -131,12 +131,28 @@ def scope_lines(adapter: LanguageAdapter, feature: str, skip_mutation: bool) -> 
     else:
         lines.append(f"- regression + coverage + diff coverage: {whole}, with coverage")
     if not skip_mutation:
-        lines.append(f"- mutation: {(mut or TestScope()).describe()}")
+        off = "off ([gates] mutation_tool)" if mutation_off(adapter.cfg) else ""
+        lines.append(f"- mutation: {off or (mut or TestScope()).describe()}")
     if cov is not None or mut is not None:
         ids = ", ".join((cov or mut or TestScope()).req_ids)
         if ids:
             lines.append(f"  feature spec IDs: {ids}")
     return lines
+
+
+def mutation_off(cfg: Config) -> bool:
+    return (cfg.mutation_tool or "").lower() == "none"
+
+
+#: checks of the tree alone: the final gate takes the result of the last gate they passed in
+#: while nothing changed since (passed_code.same_tree)
+TREE_CHECKS = (
+    GATE_NAMES["lint"],
+    GATE_NAMES["format"],
+    frame_diff.CHECK_NAME,
+    "traceability",
+    "test smells",
+)
 
 
 @dataclass
@@ -854,12 +870,10 @@ def _checks(
             )
             # it reads the coverage run's report
             c.append(Check(unreached.NAME, run_unreached, slow=not waiting))
-        if not skip_mutation:
+        if not skip_mutation and not mutation_off(adapter.cfg):  # off: said in the header
             name = "mutation score" + (" (feature tests)" if mut is not None else "")
             run = _skipped(reason) if waiting else (lambda: mutation.check(adapter, feature, mut))
-            # a switched-off tool says so itself; only a real run is worth waiting for green
-            off = (adapter.cfg.mutation_tool or "").lower() == "none"
-            c.append(Check(name, run, needs_green=not off, slow=not off and not waiting))
+            c.append(Check(name, run, needs_green=True, slow=not waiting))
     return c
 
 
@@ -907,7 +921,8 @@ class GateReport:
     #: checks whose tool cannot run on this machine (base.not_measured): passed over, never
     #: counted as passed; `results` has the reason and the fix
     not_measured: list[str] = field(default_factory=list)
-    #: a step gate whose tests pass: what checks/step_notes.py found (never part of the verdict)
+    #: a step gate whose tests pass: what checks/step_notes.py found, and what steps_log.py
+    #: found in a gate that passed (never part of the verdict)
     notes: list[str] = field(default_factory=list)
 
     def excerpt(self, lines_per_check: int = 12, limit: int = 2000) -> str:
@@ -972,6 +987,7 @@ def gate_report(
     results: dict[str, str] = {}
     tool_failures: list[str] = []
     not_measured: list[str] = []
+    late: list[str] = []
     exp = expected_red(adapter.cfg, feature) if scope == "final" else ExpectedRed()
     if scope == "final":
         for line in scope_lines(adapter, feature, skip_mutation):
@@ -1004,7 +1020,12 @@ def gate_report(
         emit(f"Format fix: {note}")
     if scope != "idle":
         red_tree.log_debt(adapter, feature)
-    for check in checks(adapter, feature, scope, skip_mutation, exp, cover_base, steps):
+    found = checks(adapter, feature, scope, skip_mutation, exp, cover_base, steps)
+    gate = f"the {scope} gate" + (f" of step {', '.join(map(str, steps))}" if steps else "")
+    gate += f" ({phase})" if phase else ""
+    if feature:
+        found = passed_code.same_tree(adapter, feature, gate, scope == "final", found, TREE_CHECKS)
+    for check in found:
         t0 = time.monotonic()
         blockers = red_blockers(failed) if check.needs_green else []
         try:
@@ -1046,8 +1067,14 @@ def gate_report(
             parts = (TOOL_FAILURE_NOTE, res.summary, f"full output: {log}" if log else "")
             res = CheckResult(NOT_MEASURED, res.output, "; ".join(x for x in parts if x))
         results[check.name] = res.status + (f": {res.summary}" if res.summary else "")
-        emit(f"[{res.status}] {check.name}")
         out = res.output.strip()
+        if res.status == "FAIL" and check.name == steps_log.NAME:
+            # bookkeeping: said with the other failures, never a failed attempt of its own
+            results[check.name] = f"NOTE: {res.summary}"
+            emit(f"[NOTE] {check.name} (not blocking)\n{out}")
+            late = out.splitlines()
+            continue
+        emit(f"[{res.status}] {check.name}")
         if res.status == "FAIL":
             failed.append(check.name)
             # a red regression says which tests broke: coverage still has its say
@@ -1105,6 +1132,9 @@ def gate_report(
     notes = after_gate.notes(adapter, feature, scope, steps, not red_blockers(failed), waiting)
     for line in ["", *notes] if notes else []:
         emit(line)
+    if late and not failed:
+        log_event(adapter.cfg, feature, "note_problems", phase=where, problems=late[1:])
+        notes = [*notes, steps_log.UNCORRECTED, *late[1:]]
     return GateReport(
         not failed,
         "\n".join(lines),

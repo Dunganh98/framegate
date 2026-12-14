@@ -7,9 +7,9 @@ import pathlib
 import pytest
 
 from conftest import git, init_git
-from framegate import gates, state
+from framegate import gates, report, state
 from framegate.adapters.base import Check, CheckResult
-from framegate.checks import passed_code, plan_rewords, step_notes
+from framegate.checks import passed_code, plan_rewords, step_notes, steps_log
 from framegate.gates import gate_report
 from test_checks import adapter_for, write
 
@@ -166,25 +166,25 @@ def test_slow_checks_run_last_and_not_after_a_failed_quick_check(
         listed = [
             *([check("whole", "PASS", last=True)] if whole else []),
             check("suite", suite, slow=True),
-            check("lint", lint),
+            check("quick", lint),
             check("cover", "PASS", True),
         ]
         monkeypatch.setattr(gates, "_checks", lambda *args: listed)
 
     found("FAIL")
     rep = gate_report(a, "f", "step")
-    assert ran == ["lint"] and rep.failed == ["lint"] and rep.skipped == ["suite", "cover"]
-    assert "SKIPPED: not run, lint failed first" in rep.report
+    assert ran == ["quick"] and rep.failed == ["quick"] and rep.skipped == ["suite", "cover"]
+    assert "SKIPPED: not run, quick failed first" in rep.report
     found("PASS", suite="FAIL")  # a failed slow check stops no other
     rep = gate_report(a, "f", "step")
-    assert ran == ["lint", "suite", "cover"] and rep.failed == ["suite"] and not rep.skipped
+    assert ran == ["quick", "suite", "cover"] and rep.failed == ["suite"] and not rep.skipped
     # the whole suite: after every other check, and only when none of them failed
     found("PASS", whole=True)
     rep = gate_report(a, "f", "final")
-    assert ran == ["lint", "suite", "cover", "whole"] and rep.ok
+    assert ran == ["quick", "suite", "cover", "whole"] and rep.ok
     found("PASS", suite="FAIL", whole=True)
     rep = gate_report(a, "f", "final")
-    assert ran == ["lint", "suite", "cover"] and rep.skipped == ["whole"]
+    assert ran == ["quick", "suite", "cover"] and rep.skipped == ["whole"]
     assert "SKIPPED: not run, suite failed first (a slow check runs once" in rep.report
 
 
@@ -224,3 +224,52 @@ def test_a_slow_check_is_not_run_again_on_code_it_passed_on(tmp_path: pathlib.Pa
     assert cover.slow and cover.run().status == "SKIPPED" and len(ran) == 4
     write(tmp_path, "src/pkg/b.py", "X = 2\n")
     assert cover.run().status == "PASS" and len(ran) == 5
+
+
+def test_a_step_note_problem_alone_fails_no_gate(tmp_path: pathlib.Path) -> None:
+    repo(tmp_path)
+    git(tmp_path, "tag", "tests-approved/f")
+    a = adapter_for(tmp_path, {"gates": GATES, "protected": {"paths": []}})
+    state.set_reqs(a.cfg, ["FT-R-001"])
+    write(tmp_path, "specs/f/plan.md", "## Step 1: add\nCovers: FT-R-001\n")
+    write(tmp_path, "out/f/steps.md", "## Step 1: add\nBuilt it.\n")
+    rep = gate_report(a, "f", "step", steps=[1])
+    assert rep.ok and not rep.failed, rep.report
+    assert f"[NOTE] {steps_log.NAME} (not blocking)" in rep.report
+    assert rep.notes[-2] == steps_log.UNCORRECTED and "no decision is logged" in rep.notes[-1]
+    events = state.read_events(a.cfg, "f")
+    assert [e["problems"] for e in events if e["kind"] == "note_problems"] == [[rep.notes[-1]]]
+    facts = report.final_facts("f", [], {}, events, [], "", "")
+    assert "## Step notes that do not match the spec: 1" in facts
+    # with another failure it is said to the implementer, and nothing is recorded
+    write(tmp_path, "src/pkg/a.py", A.replace("return a + b  # plain", "return a - b"))
+    rep = gate_report(a, "f", "step", steps=[1])
+    assert rep.failed == ["tests (current + earlier steps)"] and "no decision is logged" in (
+        rep.report
+    )
+    assert steps_log.UNCORRECTED not in rep.notes
+    assert len([e for e in state.read_events(a.cfg, "f") if e["kind"] == "note_problems"]) == 1
+
+
+def test_the_final_gate_takes_the_tree_checks_of_the_last_gate_on_the_same_tree(
+    tmp_path: pathlib.Path,
+) -> None:
+    repo(tmp_path)
+    git(tmp_path, "tag", "spec-approved/f")
+    git(tmp_path, "tag", "tests-approved/f")
+    lint = ["python", "-c", "print(1)"]
+    gates_cfg = {**GATES, "commands": {**GATES["commands"], "lint": lint}}
+    a = adapter_for(tmp_path, {"gates": gates_cfg, "protected": {"paths": []}})
+    state.set_reqs(a.cfg, ["FT-R-001"])
+    write(tmp_path, "specs/f/plan.md", "## Step 1: add\nCovers: FT-R-001\n")
+    assert "unchanged since" not in gate_report(a, "f", "step", steps=[1], phase="IMPLEMENT").report
+    rep = gate_report(a, "f", "final")
+    said = "  unchanged since the step gate of step 1 (IMPLEMENT): not run again"
+    assert f"[PASS] lint\n{said}" in rep.report and f"[PASS] frame diff\n{said}" in rep.report
+    assert "[FAIL] traceability\n" in rep.report  # not passed before: it ran
+    write(tmp_path, "src/pkg/b.py", B + "Y = 2\n")
+    rep = gate_report(a, "f", "final")
+    assert "unchanged since" not in rep.report and "[PASS] lint" in rep.report
+    assert rep.report.count("unchanged since the final gate") == 0
+    again = gate_report(a, "f", "final").report
+    assert again.count("unchanged since the final gate: not run again") == 3  # and test smells

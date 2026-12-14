@@ -2,8 +2,11 @@ from __future__ import annotations
 
 import os
 import pathlib
+import shutil
 import subprocess
 
+from framegate import known_red
+from framegate.config import ConfigError, load_config
 from framegate.replay import tool_env
 from framegate.replay.sandbox import Layout, ReplayError, read_json, sh, write_json
 from framegate.scaffold import SETUP_COMMIT
@@ -59,6 +62,18 @@ def ready(lay: Layout) -> None:
             ) from None
 
 
+def carry_known_red(old: pathlib.Path, new: pathlib.Path) -> None:
+    """The earlier run's record of the listed tests that fail on this machine."""
+    try:
+        src = load_config(old).out_dir / known_red.FILE
+        dst = load_config(new).out_dir / known_red.FILE
+    except ConfigError:
+        return
+    if src.is_file():
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+
+
 def apply(lay: Layout, earlier: pathlib.Path) -> str:
     old_run = earlier / "runs" / lay.name
     old = old_run / "sandbox"
@@ -105,6 +120,7 @@ def apply(lay: Layout, earlier: pathlib.Path) -> str:
             target.write_bytes(data)
     sh(["git", "-C", lay.sandbox, "add", "-A", "--", *files])
     sh(["git", "-C", lay.sandbox, *AUTHOR, "commit", "-q", "-m", SETUP_COMMIT])
+    carry_known_red(old, lay.sandbox)
     run_json = lay.run / "run.json"
     write_json(run_json, {**read_json(run_json), KEY: str(earlier)})
     return ""

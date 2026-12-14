@@ -13,14 +13,27 @@ line that has no hit, fails this check. Left out:
 - assertions that always fail (`pytest.fail`, `Assert.Fail`, `assert False`): guards,
 - a line marked `unreached: <why>` in a comment on it or on the line above (the human's
   answer that the case needs no data).
+
+In the TESTS phase (before_code) the runs of the check before it (checks/baseline.py) record
+the test files' lines too, so the same tests do not run twice on the same tree.
 """
 
 from __future__ import annotations
 
+import json
+import pathlib
 import re
 
-from framegate.adapters.base import CheckResult, LanguageAdapter
+from framegate import suite_run
+from framegate.adapters.base import (
+    CheckResult,
+    LanguageAdapter,
+    TestCase,
+    cobertura_hits,
+    parse_junit,
+)
 from framegate.checks import test_smells
+from framegate.config import Config
 from framegate.report import short_name
 from framegate.specs import feature_ids
 
@@ -84,6 +97,58 @@ def find(
     return found
 
 
+#: out/<feature>/<this>: the tree the baseline runs saw and their reports
+RUNS = "line_runs.json"
+
+
+def share_runs(cfg: Config, feature: str) -> None:
+    """Before the baseline runs: note the tree, so that they record the test lines."""
+    path = cfg.feature_out(feature) / RUNS
+    path.unlink(missing_ok=True)
+    if cfg.unreached_assertions and (tree := suite_run.tree_key(cfg)):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"tree": tree, "runs": []}), encoding="utf-8")
+
+
+def _runs(cfg: Config, feature: str) -> dict[str, list[str]] | None:
+    try:
+        data = json.loads((cfg.feature_out(feature) / RUNS).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) and isinstance(data.get("runs"), list) else None
+
+
+def lines_report(cfg: Config, feature: str, report: str) -> pathlib.Path | None:
+    """Where a baseline run with the JUnit report `report` records the test lines (None:
+    nobody asked, share_runs)."""
+    data = _runs(cfg, feature)
+    if data is None:
+        return None
+    out = cfg.feature_out(feature)
+    data["runs"].append(report)
+    (out / RUNS).write_text(json.dumps(data), encoding="utf-8")
+    return out / f"{report}.lines.xml"
+
+
+def shared_runs(
+    cfg: Config, feature: str
+) -> tuple[dict[str, dict[int, int]], list[TestCase]] | None:
+    """The line hits and the cases of the baseline runs; None unless they ran on the tree as
+    it is now and each left both reports."""
+    data = _runs(cfg, feature)
+    if not data or not data["runs"] or data.get("tree") != suite_run.tree_key(cfg):
+        return None
+    out = cfg.feature_out(feature)
+    junits = [out / r for r in data["runs"]]
+    xmls = [out / f"{r}.lines.xml" for r in data["runs"]]
+    if not all(p.is_file() for p in [*junits, *xmls]):
+        return None
+    try:
+        return cobertura_hits(xmls, cfg.root), [c for j in junits for c in parse_junit(j)]
+    except Exception:  # a cut-off report: run again
+        return None
+
+
 def before_code(adapter: LanguageAdapter, feature: str) -> CheckResult:
     """The same in the TESTS phase, for the tests that pass before the code (a refactor's
     characterization tests, a bug fix's must-not-change tests): one run of the feature's
@@ -94,7 +159,11 @@ def before_code(adapter: LanguageAdapter, feature: str) -> CheckResult:
     if not files:
         return CheckResult("PASS", "No test file added or changed by this feature.")
     junit = cfg.feature_out(feature) / "unreached_tests.xml"
-    hits, cases, note = adapter.test_line_run(sorted(feature_ids(cfg, feature)), junit)
+    hits, cases, note = (
+        (*shared, "")
+        if (shared := shared_runs(cfg, feature))
+        else (adapter.test_line_run(sorted(feature_ids(cfg, feature)), junit))
+    )
     if not hits or cases is None:
         return CheckResult("SKIPPED", f"SKIPPED: {note or 'the run recorded no test file'}")
     red = {short_name(c.name).split("[")[0] for c in cases if c.outcome != "passed"}

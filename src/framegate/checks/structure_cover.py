@@ -5,12 +5,21 @@ import functools
 from collections.abc import Sequence
 from typing import Any
 
-from framegate.adapters.base import Check, CheckResult, LanguageAdapter, TestScope, uncovered_lines
+from framegate.adapters.base import (
+    GATE_NAMES,
+    Check,
+    CheckResult,
+    LanguageAdapter,
+    TestScope,
+    uncovered_lines,
+)
 from framegate.checks import passed_code
 from framegate.config import Config
 from framegate.state import GitError, git, read_events
 
 LABEL = "structure fixes"
+REVIEW_LABEL = "review fixes"
+LINT_ONLY = "its gate fails on the lint check alone: the fix is not applied (its diff is kept)"
 REUSED = "structure-fix line(s) left out: their own gate reached them and the code is as it was"
 AGAIN = "Measured again with the existing tests of the changed code (structure-fix lines only):"
 
@@ -113,6 +122,13 @@ def final(
         else k
         for k in found
     ]
+
+
+def lint_only(item: dict[str, Any], failed: list[str]) -> str:
+    """LINT_ONLY for a review or structure fix whose gate fails on lint alone, "" else: it
+    parks at once. Seen live: 7 such gates, each paid with another attempt."""
+    mine = item.get("label") in (LABEL, REVIEW_LABEL)
+    return LINT_ONLY if mine and failed == [GATE_NAMES["lint"]] else ""
 
 
 def dropped(events: list[dict[str, Any]]) -> list[str]:

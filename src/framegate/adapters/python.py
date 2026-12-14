@@ -467,6 +467,7 @@ class PythonAdapter(LanguageAdapter):
         fail_fast: bool = False,
         junit: pathlib.Path | None = None,
         extra: Sequence[str] = (),
+        env: dict[str, str] | None = None,
     ) -> TestRun:
         cmd = [self.python, "-m", "pytest", "-q", "--no-header", "-p", "no:cacheprovider"]
         cmd += [*self.pytest_args, *extra]
@@ -480,7 +481,7 @@ class PythonAdapter(LanguageAdapter):
             junit.unlink(missing_ok=True)
             cmd.append(f"--junitxml={junit}")
         cmd += list(paths or [])
-        code, out = run_command(cmd, self.root)
+        code, out = run_command(cmd, self.root, env=env)
         cases = parse_junit(junit) if junit is not None and junit.exists() else None
         return TestRun(PYTEST_STATUS.get(code, "error"), code, out, cases)
 
@@ -532,11 +533,17 @@ class PythonAdapter(LanguageAdapter):
         found = [x for x in out.splitlines() if x.startswith("FOUND")]
         return set(found[-1].split()[1:]) if code == 0 and found else None
 
-    def red_stub_run(self, req_ids: Sequence[str], report: pathlib.Path) -> TestRun:
+    def red_stub_run(
+        self, req_ids: Sequence[str], report: pathlib.Path, lines: pathlib.Path | None = None
+    ) -> TestRun:
         # a test file that cannot load must not stop the run: the check judges the others
-        return self.run_tests(
-            req_ids=req_ids, junit=report, extra=["--continue-on-collection-errors"]
-        )
+        extra = ["--continue-on-collection-errors"]
+        cover = lines is not None and self._has_module("pytest_cov")
+        if lines is not None and cover:
+            lines.unlink(missing_ok=True)
+            extra += [f"--cov={self.cfg.paths.tests}", f"--cov-report=xml:{lines}"]
+        env = self._coverage_env() if cover else None
+        return self.run_tests(req_ids=req_ids, junit=report, extra=extra, env=env)
 
     def failure_frames(self, case: TestCase) -> list[tuple[str, int]]:
         out = []

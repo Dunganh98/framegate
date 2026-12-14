@@ -331,6 +331,14 @@ def final_facts(
             for name, n in sorted(debt.items())
         ]
 
+    notes = dict.fromkeys(
+        str(x).strip() for e in ev if e.get("kind") == "note_problems" for x in e["problems"]
+    )
+    if notes:
+        out += ["", f"## Step notes that do not match the spec: {len(notes)}", ""]
+        out.append("Found by the gates, not corrected (never a failed attempt):")
+        out += [f"- {x}" for x in notes]
+
     config = [c for e in ev if e.get("kind") == "config_update" for c in e.get("changes") or []]
     if config:
         out += ["", "## framegate.toml changed during the task", ""]

@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 
 from conftest import DemoRepo, git
-from framegate.checks import structure
+from framegate.checks import structure, structure_cover
 from framegate.orchestrator import EXIT_GATE
 
 FAST = "[gates.commands]\nlint = []\nformat = []\ntypecheck = []\n"
@@ -271,3 +271,32 @@ def test_an_answer_that_names_no_option_is_asked_once(
     assert r.progress()["phase"] == "RETRO"
     (ev,) = [e for e in r.events() if e["kind"] == "answer"]
     assert ev["items"][0]["option"] == "A" and ev["items"][0]["note"].startswith("no restruct")
+
+
+LINT = """\
+import os, sys
+bad = os.path.exists("out/demo/review.md") and not os.path.exists("out/seen")
+if bad:
+    open("out/seen", "w").close()
+    print("src/demo/__init__.py: X1 bad")
+sys.exit(bad)
+"""
+
+
+def test_a_structure_fix_that_fails_only_lint_is_not_applied(demo_repo: DemoRepo) -> None:
+    r = demo_repo
+    script = r.root.parent / "lint.py"
+    script.write_text(LINT, encoding="utf-8")
+    r.add_toml(FAST.replace("lint = []", f"lint = ['python', '{script.as_posix()}']"))
+    r.scenario(structure=True)
+    to_final_gate(r)
+    (p,) = r.progress()["parked"]
+    assert p["label"] == "structure fixes" and p["attempts"] == 1 and p["failed"] == ["lint"]
+    assert p["reason"] == f"unfixable in IMPLEMENT: {structure_cover.LINT_ONLY}"
+    assert "- structure fixes (finding): unfixable in IMPLEMENT: its gate fails on the lint" in (
+        r.root / "out/demo/final_facts.md"
+    ).read_text(encoding="utf-8")
+    item = {"kind": "finding", "label": "final gate fixes"}
+    assert structure_cover.lint_only(item, ["lint"]) == ""
+    assert structure_cover.lint_only(dict(item, label="review fixes"), ["lint", "format"]) == ""
+    assert structure_cover.lint_only(dict(item, label="review fixes"), ["lint"])

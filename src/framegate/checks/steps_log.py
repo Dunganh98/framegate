@@ -7,6 +7,10 @@
   function of another suspected cause and not its own, or a number the spec does not have.
 
 Of two notes under the same heading the later one counts (a retry writes its note again).
+
+The findings never fail a gate on their own (gates.gate_report): they stand in the report of
+a gate that fails on another check, and are kept as notes of a gate that passes. Seen live:
+22 failed attempts in 24 runs, each of which only edited the note.
 """
 
 from __future__ import annotations
@@ -21,6 +25,8 @@ from framegate.config import Config
 from framegate.report import parse_assumptions, parse_causes
 
 NAME = "step notes match the spec"
+#: over the findings in a gate that passed (a note for the reviewer, never a failed attempt)
+UNCORRECTED = "Step notes that do not match the spec (not corrected):"
 #: share of an assumption's words found in one spec row, as (numerator, denominator)
 OVERLAP = (4, 5)
 MIN_WORDS = 6

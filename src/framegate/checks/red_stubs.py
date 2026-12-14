@@ -10,11 +10,16 @@ The second exception is the spec's own list: requirements.md, `## Green against 
 the tests that cannot fail before the implementation, by design, one bullet each with the
 reason (`- <test name or node ID>: <reason>`): a scan ("no analytic name appears in the
 code"), a negative check ("X is not imported"), a structure test. Exactly those may pass
-("passes by design"); a listed test that FAILS against the stubs is a failure, and so is a spec
-ID that only such tests prove (nothing would fail if it were not built). The list is general:
+("passes by design"); a listed test that FAILS against the stubs is a failure. A spec ID that
+only such tests prove is a note for the test reviewer (seen live: it sent the tests back, the
+writer made a listed test red, and that failed the next round). The list is general:
 a port carries such tests over from its reference (seen live in a port: a carried-over scan
 failed this check in three rounds, and the test writer may not change a carried test), and a
 normal feature can have a structure test of its own.
+
+The spec also keeps tests as they are: a test it names with `(unchanged)` after it, and the
+tests of an ID that heads a row or bullet of `## Must not change`. They hold today, so they
+may pass (and may fail) against the stubs.
 
 A test must fail for the right reason: on the stub, on an assertion about the new behaviour,
 or inside the code under test. One that stops on another error before it gets there (the
@@ -70,6 +75,8 @@ class GreenTest:
     reason: str
     #: a place of the tag scan (`file::name`; a tagged class: every test in it)
     tagged: bool = False
+    #: kept by the spec (`(unchanged)`, "Must not change"): may pass, need not
+    kept: bool = False
 
     def matches(self, case: str) -> bool:
         """Is the test case (a name from the test report, or `file::name` from the tag scan)
@@ -87,13 +94,17 @@ def _parts(name: str) -> list[str]:
     return [p for p in _PARTS.split(re.split(r"[(\[]", name, maxsplit=1)[0]) if p]
 
 
-def _green_bullets(text: str) -> list[str]:
-    m = re.search(rf"^##\s+{re.escape(GREEN_SECTION)}\b.*$", _COMMENT.sub("", text), re.M | re.I)
+def _section(text: str, title: str) -> str:
+    m = re.search(rf"^##\s+{re.escape(title)}\b.*$", _COMMENT.sub("", text), re.M | re.I)
     if not m:
-        return []
+        return ""
     rest = _COMMENT.sub("", text)[m.end() :]
     end = re.search(r"^##\s", rest, re.M)
-    lines = (rest[: end.start()] if end else rest).splitlines()
+    return rest[: end.start()] if end else rest
+
+
+def _green_bullets(text: str) -> list[str]:
+    lines = _section(text, GREEN_SECTION).splitlines()
     found = [b.group(1) for x in lines if (b := _BULLET.match(x))]
     return [x for x in found if not _NOTHING.match(x) and not re.fullmatch(r"<.*>", x)]
 
@@ -118,9 +129,26 @@ def green_problems(text: str) -> list[str]:
     ]
 
 
+KEEP_SECTION = "Must not change"
+_UNCHANGED = re.compile(r"`?([\w./\\-]+::[\w:.\[\]-]*\w\]?)`?\s*\(unchanged\b", re.I)
+
+
+def kept_green(cfg: Config, text: str) -> list[GreenTest]:
+    """The tests a requirements.md keeps as they are: `<node ID> (unchanged)`, and the spec
+    IDs that head a row or bullet of `## Must not change` (tagged_green: their tests)."""
+    head = re.compile(rf"^\s*(?:\||[-*])\s*`?({cfg.id_pattern})(?!\w)", re.M)
+    ids = dict.fromkeys(m.group(1) for m in head.finditer(_section(text, KEEP_SECTION)))
+    names = dict.fromkeys(m.group(1) for m in _UNCHANGED.finditer(_COMMENT.sub("", text)))
+    return [
+        *(GreenTest(n, "the spec says (unchanged)", kept=True) for n in names),
+        *(GreenTest(i, f"the spec's '{KEEP_SECTION}'", kept=True) for i in ids),
+    ]
+
+
 def feature_green(cfg: Config, feature: str) -> list[GreenTest]:
     path = cfg.spec_dir(feature) / "requirements.md"
-    return parse_green(path.read_text(encoding="utf-8")) if path.is_file() else []
+    text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    return [*parse_green(text), *kept_green(cfg, text)]
 
 
 def tagged_green(
@@ -137,7 +165,7 @@ def tagged_green(
     out: list[GreenTest] = []
     for g in green:
         places = tags.get(g.name) or [] if g.name in whole else []
-        out += [GreenTest(p, g.reason, tagged=True) for p in places] or [g]
+        out += [GreenTest(p, g.reason, tagged=True, kept=g.kept) for p in places] or [g]
     return out, {i for i in whole if tags.get(i)}
 
 
@@ -296,12 +324,11 @@ def check(adapter: LanguageAdapter, feature: str) -> CheckResult:
         return next((g for g in green if g.matches(name)), None)
 
     fixtures = [c for c in run.cases if is_fixture_check(c.name)]
-    listed = [c for c in run.cases if not is_fixture_check(c.name) and by_design(c.name)]
-    cases = [c for c in run.cases if c not in fixtures and c not in listed]
+    listed = [(c, g) for c in run.cases if c not in fixtures and (g := by_design(c.name))]
+    cases = [c for c in run.cases if c not in fixtures and not by_design(c.name)]
     passed = [c.name for c in cases if c.outcome == "passed"]
-    designed = [f"{c.name} — {g.reason}" for c in listed if (g := by_design(c.name))]
-    red_listed = [c.name for c in listed if c.outcome == "failed"]
-    unseen = [g.name for g in green if not any(g.matches(c.name) for c in run.cases)]
+    red_listed = [c.name for c, g in listed if c.outcome == "failed" and not g.kept]
+    unseen = [g.name for g in green if not g.kept and not any(g.matches(c.name) for c in run.cases)]
     # an ID the spec lists itself is green by design as a whole
     alone = {i: p for i, p in only_green_ids(adapter, ids, green).items() if i not in whole}
     errored = [c.name for c in run.cases if c.outcome == "error"]
@@ -322,8 +349,10 @@ def check(adapter: LanguageAdapter, feature: str) -> CheckResult:
         + (f" ({len(fixtures)} fixture precondition checks, which must pass)." if fixtures else ".")
     ]
     lines += [
-        f"passes by design (listed in the spec's '{GREEN_SECTION}'): {n}"
-        for c, n in zip(listed, designed, strict=True)
+        f"passes by design ({g.reason}): {c.name}"
+        if g.kept
+        else f"passes by design (listed in the spec's '{GREEN_SECTION}'): {c.name} — {g.reason}"
+        for c, g in listed
         if c.outcome == "passed"
     ]
     lines += [
@@ -341,8 +370,8 @@ def check(adapter: LanguageAdapter, feature: str) -> CheckResult:
         for n in red_listed
     ]
     lines += [
-        f"ONLY TESTS THAT PASS BY DESIGN PROVE {i} ({', '.join(places)}): add a test for it "
-        "that fails against the stubs"
+        f"NOTE: only tests that pass by design prove {i} ({', '.join(places)}): nothing fails "
+        "while it is not built"
         for i, places in alone.items()
     ]
     lines += [f"ERROR (import/fixture/collection problem): {n}" for n in errored]
@@ -358,9 +387,7 @@ def check(adapter: LanguageAdapter, feature: str) -> CheckResult:
         f"FIXTURE PRECONDITION FAILS (the pinned data lacks the situation; pick other data): {n}"
         for n in missing
     ]
-    failed = bool(
-        passed or errored or skipped or other or missing or red_listed or alone or total == 0
-    )
+    failed = bool(passed or errored or skipped or other or missing or red_listed or total == 0)
     return CheckResult("FAIL" if failed else "PASS", "\n".join(lines))
 
 

@@ -1833,7 +1833,7 @@ class Orchestrator:
                 prog["feedback"] = ""
                 save_progress(self.cfg, feature, prog)
                 return True
-            unfixable = self.unfixable(rep)
+            unfixable = self.unfixable(rep) or structure_cover.lint_only(item, rep.failed)
             if unfixable:
                 owner = self.unfixable_owner(rep)
                 self.park(

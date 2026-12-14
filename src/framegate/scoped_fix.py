@@ -1,8 +1,11 @@
 from __future__ import annotations
 
 import difflib
+import io
+import json
 import pathlib
-from collections.abc import Sequence
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any
 
 Op = tuple[str, int, int, int, int]
 Ops = Sequence[Op]
@@ -69,3 +72,43 @@ def after_lint(
             lines[f] = carried(was, now, mine)
         before[f] = new
     return left
+
+
+def safe_fixes(text: str, found: Sequence[Mapping[str, Any]], lines: set[int]) -> str:
+    """`text` with the safe fixes of the findings (ruff's JSON report) that start on `lines`."""
+    starts = [0]
+    for row in io.StringIO(text, newline="").readlines():
+        starts.append(starts[-1] + len(row))
+
+    def at(place: Mapping[str, int]) -> int:
+        return starts[min(place["row"], len(starts)) - 1] + place["column"] - 1
+
+    taken: set[tuple[int, int, str]] = set()
+    for d in found:
+        fix = d.get("fix") or {}
+        if fix.get("applicability") != "safe" or d["location"]["row"] not in lines:
+            continue
+        new = {(at(e["location"]), at(e["end_location"]), e["content"]) for e in fix["edits"]}
+        new -= taken
+        if not any(a == x or (a < y and x < b) for a, b, _ in new for x, y, _ in taken):
+            taken |= new
+    for a, b, content in sorted(taken, reverse=True):
+        text = text[:a] + content + text[b:]
+    return text
+
+
+def on_lines(path: pathlib.Path, lines: set[int], report: Callable[[], str]) -> set[int]:
+    """Apply safe_fixes to the file until none is left (a fix can make room for the next);
+    returns where `lines` are afterwards."""
+    for _ in range(4):
+        try:
+            was = path.read_bytes().decode("utf-8")
+            found = json.JSONDecoder().raw_decode(report())[0]
+            now = safe_fixes(was, found, lines)
+        except (ValueError, LookupError, TypeError, AttributeError):
+            break
+        if now == was:
+            break
+        path.write_bytes(now.encode("utf-8"))
+        lines = carried(was, now, lines)
+    return lines

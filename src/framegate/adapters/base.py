@@ -30,7 +30,7 @@ from framegate.agent_commands import (
 from framegate.config import GATE_COMMAND_KEYS, Config
 from framegate.doc_blocks import Doc
 from framegate.moved import moved_lines, moved_note
-from framegate.scoped_fix import after_lint, lines_beyond, merge_scoped
+from framegate.scoped_fix import after_lint, lines_beyond, merge_scoped, on_lines
 from framegate.state import GitError
 
 READ_TOOLS = ["Read", "Glob", "Grep"]
@@ -530,8 +530,11 @@ class LanguageAdapter(abc.ABC):
     def test_smells(self) -> list[str]:
         """Static scan: tests without an assertion, skipped/ignored tests. One line per problem."""
 
-    def red_stub_run(self, req_ids: Sequence[str], report: pathlib.Path) -> TestRun:
-        """Run the feature's tests against the stubs with a JUnit report. Every case must fail."""
+    def red_stub_run(
+        self, req_ids: Sequence[str], report: pathlib.Path, lines: pathlib.Path | None = None
+    ) -> TestRun:
+        """Run the feature's tests against the stubs with a JUnit report. Every case must fail.
+        `lines`: where the run also records the test files' own lines (Cobertura), if it can."""
         return self.run_tests(req_ids=req_ids, junit=report)
 
     def broken_at(self, tree: pathlib.Path, names: Sequence[str]) -> set[str] | None:
@@ -699,11 +702,27 @@ class LanguageAdapter(abc.ABC):
         own = self.cfg.lint_fix_command
         if own is not None:
             return [self._on_files(own, files)] if own else []
+        ruff = self._ruff_check()
+        return [[*ruff, "--fix", "--no-unsafe-fixes", "--quiet", *files]] if ruff else []
+
+    def _ruff_check(self) -> list[str]:
         lint = self.cfg.gate_commands.get("lint", self.default_gate_commands().get("lint")) or []
         if "check" not in lint or "ruff" not in [pathlib.PurePath(a).stem.lower() for a in lint]:
             return []
-        ruff = self.resolve_command(lint[: lint.index("check") + 1])
-        return [[*ruff, "--fix", "--no-unsafe-fixes", "--quiet", *files]]
+        return self.resolve_command(lint[: lint.index("check") + 1])
+
+    def lint_fix_lines(self, rel: str, lines: set[int]) -> set[int]:
+        """The linter's safe fixes for the findings on `lines` of `rel` only (ruff: its JSON
+        report names each fix's edits); returns where those lines are afterwards."""
+        ruff = [] if self.cfg.lint_fix_command is not None else self._ruff_check()
+        if not ruff:
+            return lines
+        cmd = [*ruff, "--no-fix", "--quiet", "--output-format", "json", rel]
+        return on_lines(
+            self.root / rel,
+            lines,
+            lambda: run_command(cmd, self.root, env=self.tool_env(), timeout=900)[1],
+        )
 
     def format_fix(self, base_ref: str | None) -> str:
         """Before the checks of a gate: format the source files changed since base_ref, so a
@@ -750,7 +769,8 @@ class LanguageAdapter(abc.ABC):
         root; other suffixes and missing files are left out. With line_scoped_format and a
         base_ref, only the formatter's changes on lines changed since base_ref are kept.
         With lint_on_task_lines a lint fix that rewrites another line is dropped for the
-        file (format_left). Sets format_beyond: file -> old lines the formatter rewrote, and
+        file (format_left) and only the fixes of findings on the task's lines are applied
+        (lint_fix_lines). Sets format_beyond: file -> old lines the formatter rewrote, and
         format_unproven. Returns a note."""
         self.format_beyond = {}
         self.format_kept, self.format_left, self.format_unproven = {}, {}, ()
@@ -773,6 +793,9 @@ class LanguageAdapter(abc.ABC):
             run_command(cmd, self.root, env=self.tool_env(), timeout=900)
         own = scoped or (self.lint_on_task_lines and bool(base_ref))
         left = after_lint(self.root, before, task_lines) if own else {}
+        for f in left if self.lint_on_task_lines else ():  # the whole-file fix was dropped
+            task_lines[f] = self.lint_fix_lines(f, task_lines[f] or set())
+            before[f] = (self.root / f).read_bytes()
         for cmd in fmt:
             code, out = run_command(cmd, self.root, env=self.tool_env(), timeout=900)
             if code != 0:

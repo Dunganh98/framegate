@@ -212,6 +212,10 @@ def test_a_configured_check_that_measured_nothing_raises_the_risk(
     off = risk.assess(adapter, "demo", {}, [event], 0, 0)
     assert not off.low
     assert off.reasons == ["final check(s) skipped: mutation score (feature tests)"]
+    # the gates leave the row out when the tool is off: still that reason
+    gone = dict(event, results={"diff coverage >= 90% (feature tests)": "PASS: 100%"})
+    rated = risk.assess(adapter, "demo", {}, [gone], 0, 0)
+    assert rated.reasons == ["final check(s) skipped: mutation score"]
 
 
 # ---------- the facts line, the description, the statistics ----------
