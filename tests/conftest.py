@@ -28,9 +28,10 @@ Feature code: DEMO
 ## Edge cases
 | ID | Situation | Expected behavior | Source |
 |---|---|---|---|
-| DEMO-E-001 | a non-int argument | raises TypeError matching "ints only" | task: "ints only" |
+| DEMO-E-001 | a non-int argument | raises TypeError matching "ints only" | \
+task: "a TypeError", task: "ints only" |
 """
-TASK = 'Sum two ints. Anything else is refused with "ints only".\n'
+TASK = 'Sum two ints. Anything else is refused with a TypeError matching "ints only".\n'
 
 DESIGN = (
     "# Demo — Design\n\n## Public interfaces\nadd(a: int, b: int) -> int (DEMO-R-001, DEMO-E-001)\n"

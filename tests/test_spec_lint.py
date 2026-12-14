@@ -126,15 +126,14 @@ def test_approve_spec_refuses_until_fixed_or_forced(demo_repo: DemoRepo, capsys)
     before = design.read_text(encoding="utf-8")
     design.write_text(DESIGN, encoding="utf-8")
     assert r.af("spec-check", "demo") == 1
-    # three faults and the questions on the rules without a source; an approval takes the
-    # questions' defaults and is left with the faults
-    assert "Spec check: 9 problem(s)" in capsys.readouterr().out
+    # three faults, and two tables without a Source column (no question per row)
+    assert "Spec check: 5 problem(s)" in capsys.readouterr().out
     assert r.af("approve-spec", "demo") == 1
     err = capsys.readouterr()
-    assert "Spec check: 3 problem(s); fix the spec" in err.out + err.err
+    assert "Spec check: 5 problem(s); fix the spec" in err.out + err.err
     assert not [e for e in r.events() if e["kind"] == "spec_approved"]
     check = [e for e in r.events() if e["kind"] == "spec_check"][-1]
-    assert check["forced"] is False and len(check["problems"]) == 3
+    assert check["forced"] is False and len(check["problems"]) == 5
 
     assert r.af("approve-spec", "demo", "--force") == 0
     assert [e for e in r.events() if e["kind"] == "spec_check"][-1]["forced"] is True

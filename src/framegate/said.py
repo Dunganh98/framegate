@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import re
 from typing import Any
 
 from framegate.config import Config
@@ -16,6 +17,9 @@ FILE = "said.jsonl"
 TASK = "task.md"
 KEEP = 200
 CHAT_ENV = "CLAUDECODE"
+#: in out/<task>/: the task's first spec check ran, task.md takes no later message
+CLOSED = "task_closed"
+_TAG = re.compile(r"<([a-z][\w-]*)[\s>]")
 
 
 def _path(cfg: Config) -> pathlib.Path:
@@ -37,9 +41,15 @@ def _write(cfg: Config, rows: list[dict[str, Any]]) -> None:
     _path(cfg).write_text(text, encoding="utf-8", newline="\n")
 
 
+def by_harness(data: dict[str, Any]) -> bool:
+    prompt = str(data.get("prompt") or "").strip()
+    tag = _TAG.match(prompt)
+    return tag is not None and ("-" in tag.group(1) or prompt.endswith(f"</{tag.group(1)}>"))
+
+
 def record(cfg: Config, data: dict[str, Any]) -> None:
     prompt = "\n".join(str(data.get("prompt") or "").strip().splitlines())
-    if prompt and not prompt.startswith("/"):
+    if prompt and not prompt.startswith("/") and not by_harness(data):
         row = {"session": str(data.get("session_id") or ""), "prompt": prompt}
         _write(cfg, [*_read(cfg), row])
 
@@ -58,7 +68,8 @@ def sync(cfg: Config, feature: str) -> None:
     session = rows[-1].get("session")
     mine = [r for r in rows if r.get("session") == session and r.get("task") in (None, feature)]
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
-    new = [str(r["prompt"]) for r in mine if str(r.get("prompt") or "") not in text]
+    closed = (cfg.feature_out(feature) / CLOSED).is_file()
+    new = [str(r["prompt"]) for r in mine if str(r.get("prompt") or "") not in text and not closed]
     if new:
         body = "\n\n".join(x for x in (text.strip(), *dict.fromkeys(new)) if x)
         path.write_text(body + "\n", encoding="utf-8", newline="\n")
@@ -72,3 +83,9 @@ def task_text(cfg: Config, feature: str) -> str:
     sync(cfg, feature)
     path = task_path(cfg, feature)
     return path.read_text(encoding="utf-8") if path.is_file() else ""
+
+
+def close(cfg: Config, feature: str) -> None:
+    if os.environ.get(CHAT_ENV, "").strip() and task_path(cfg, feature).parent.is_dir():
+        cfg.feature_out(feature).mkdir(parents=True, exist_ok=True)
+        (cfg.feature_out(feature) / CLOSED).touch()

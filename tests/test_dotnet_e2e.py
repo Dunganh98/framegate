@@ -63,9 +63,9 @@ Feature code: DEMO
 | DEMO-R-001 | Calc.Add returns the sum of two ints | given 2, 3 when Add then 5 |
 
 ## Edge cases
-| ID | Situation | Expected behavior |
-|---|---|---|
-| DEMO-E-001 | the sum overflows int | throws OverflowException |
+| ID | Situation | Expected behavior | Source |
+|---|---|---|---|
+| DEMO-E-001 | the sum overflows int | throws OverflowException | |
 """
 
 DESIGN = (

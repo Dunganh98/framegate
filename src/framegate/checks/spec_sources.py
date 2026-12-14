@@ -186,9 +186,13 @@ def unsourced_outcome_problems(cfg: Config, feature: str) -> list[str]:
 
 def problems(cfg: Config, feature: str) -> list[str]:
     from framegate import spec_questions
+    from framegate.checks import spec_claims
 
-    return [
+    found = [
         *claimed_name_problems(cfg, feature),
         *unsourced_outcome_problems(cfg, feature),
+        *spec_claims.column_problems(cfg, feature),
         *spec_questions.problems(cfg, feature),
     ]
+    said.close(cfg, feature)
+    return found

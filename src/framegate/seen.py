@@ -32,7 +32,7 @@ def _questions(cfg: Config, feature: str) -> list[str]:
 
     path = cfg.feature_out(feature) / spec_questions.FILE
     text = path.read_text(encoding="utf-8") if path.is_file() else ""
-    return re.findall(r"(?m)^(S\d+)\. ", text)
+    return re.findall(r"(?m)^S\d+\. .*", text)
 
 
 def evaluate(stdin_text: str) -> tuple[int, str]:
@@ -42,6 +42,8 @@ def evaluate(stdin_text: str) -> tuple[int, str]:
         return 0, ""
     try:
         cfg = load_config(root)
+        if said.by_harness(data):
+            return 0, ""
         said.record(cfg, data)
         specs = cfg.root / cfg.paths.specs
         dirs = [d for d in sorted(specs.iterdir()) if d.is_dir()] if specs.is_dir() else []
@@ -66,7 +68,7 @@ def changed_files(cfg: Config, feature: str) -> list[str]:
     return sorted(name for name in names if seen.get(name) != now.get(name))
 
 
-def questions_shown(cfg: Config, feature: str, ids: list[str]) -> bool:
+def questions_shown(cfg: Config, feature: str, lines: list[str]) -> bool:
     path = marker(cfg)
     if not os.environ.get(CHAT_ENV, "").strip() or not path.is_file():
         return True
@@ -74,7 +76,7 @@ def questions_shown(cfg: Config, feature: str, ids: list[str]) -> bool:
         seen = json.loads(path.read_text(encoding="utf-8")).get(feature) or {}
     except (OSError, ValueError, AttributeError):
         return True
-    return set(ids) <= set(seen.get(QUESTIONS) or [])
+    return set(lines) <= set(seen.get(QUESTIONS) or [])
 
 
 def refuse_unseen(cfg: Config, feature: str) -> None:
